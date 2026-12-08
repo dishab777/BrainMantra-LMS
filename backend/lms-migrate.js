@@ -146,6 +146,43 @@ CREATE TABLE IF NOT EXISTS lms_lesson_progress (
   UNIQUE(student_id, lesson_id)
 );
 CREATE INDEX IF NOT EXISTS idx_lms_progress_student_course ON lms_lesson_progress(student_id, course_id);
+
+CREATE TABLE IF NOT EXISTS lms_question_bank (
+  id SERIAL PRIMARY KEY, course_id INTEGER NOT NULL REFERENCES lms_courses(id) ON DELETE RESTRICT,
+  prompt TEXT NOT NULL, question_type TEXT NOT NULL CHECK(question_type IN ('mcq','multiple_select','true_false','fill_blank','short_answer','long_answer','numerical')),
+  options JSONB NOT NULL DEFAULT '[]'::jsonb, answer_key JSONB NOT NULL DEFAULT '{}'::jsonb,
+  marks NUMERIC(8,2) NOT NULL DEFAULT 1 CHECK(marks>0), difficulty TEXT NOT NULL DEFAULT 'medium' CHECK(difficulty IN ('easy','medium','hard')),
+  topic TEXT NOT NULL DEFAULT '', explanation TEXT NOT NULL DEFAULT '', media_url TEXT, created_by INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lms_question_bank_course ON lms_question_bank(course_id,created_at DESC);
+
+CREATE TABLE IF NOT EXISTS lms_assessments (
+  id SERIAL PRIMARY KEY, course_id INTEGER NOT NULL REFERENCES lms_courses(id) ON DELETE RESTRICT, module_id INTEGER REFERENCES lms_modules(id) ON DELETE SET NULL,
+  title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', instructions TEXT NOT NULL DEFAULT '', assessment_type TEXT NOT NULL DEFAULT 'graded_quiz',
+  status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','archived')), duration_minutes INTEGER, max_attempts SMALLINT NOT NULL DEFAULT 1 CHECK(max_attempts>0),
+  passing_percentage NUMERIC(5,2) NOT NULL DEFAULT 50 CHECK(passing_percentage BETWEEN 0 AND 100), starts_at TIMESTAMPTZ, due_at TIMESTAMPTZ,
+  shuffle_questions BOOLEAN NOT NULL DEFAULT FALSE, shuffle_options BOOLEAN NOT NULL DEFAULT FALSE, result_release_mode TEXT NOT NULL DEFAULT 'after_manual_release',
+  created_by INTEGER REFERENCES teachers(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lms_assessments_course ON lms_assessments(course_id,status);
+CREATE TABLE IF NOT EXISTS lms_assessment_questions (
+  id SERIAL PRIMARY KEY, assessment_id INTEGER NOT NULL REFERENCES lms_assessments(id) ON DELETE RESTRICT, question_id INTEGER REFERENCES lms_question_bank(id) ON DELETE SET NULL,
+  question_snapshot JSONB NOT NULL, marks NUMERIC(8,2) NOT NULL CHECK(marks>0), display_order INTEGER NOT NULL DEFAULT 0, UNIQUE(assessment_id,display_order)
+);
+CREATE TABLE IF NOT EXISTS lms_assessment_eligibility (assessment_id INTEGER NOT NULL REFERENCES lms_assessments(id) ON DELETE RESTRICT, student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE RESTRICT, PRIMARY KEY(assessment_id,student_id));
+CREATE TABLE IF NOT EXISTS lms_assessment_attempts_v2 (
+  id SERIAL PRIMARY KEY, assessment_id INTEGER NOT NULL REFERENCES lms_assessments(id) ON DELETE RESTRICT, student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE RESTRICT,
+  attempt_number SMALLINT NOT NULL, status TEXT NOT NULL DEFAULT 'in_progress' CHECK(status IN ('in_progress','submitted','pending_manual_grading','evaluated')),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), expires_at TIMESTAMPTZ, submitted_at TIMESTAMPTZ, score NUMERIC(10,2), total_marks NUMERIC(10,2), percentage NUMERIC(5,2), passed BOOLEAN, feedback TEXT, result_released BOOLEAN NOT NULL DEFAULT FALSE,
+  UNIQUE(assessment_id,student_id,attempt_number)
+);
+CREATE TABLE IF NOT EXISTS lms_assessment_responses (
+  id SERIAL PRIMARY KEY, attempt_id INTEGER NOT NULL REFERENCES lms_assessment_attempts_v2(id) ON DELETE RESTRICT, assessment_question_id INTEGER NOT NULL REFERENCES lms_assessment_questions(id) ON DELETE RESTRICT,
+  answer JSONB, is_correct BOOLEAN, awarded_marks NUMERIC(8,2), feedback TEXT, needs_manual_grading BOOLEAN NOT NULL DEFAULT FALSE, graded_by INTEGER REFERENCES teachers(id) ON DELETE SET NULL, graded_at TIMESTAMPTZ,
+  UNIQUE(attempt_id,assessment_question_id)
+);
+CREATE INDEX IF NOT EXISTS idx_lms_assessment_attempts_student ON lms_assessment_attempts_v2(student_id,assessment_id);
 `
 
 export async function migrateLms() {
