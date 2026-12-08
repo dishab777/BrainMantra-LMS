@@ -323,6 +323,14 @@ router.get('/teacher/analytics/:courseId', staff, async (req, res) => {
 
 const safeCell = value => { const text = String(value ?? ''); return /^[=+\-@]/.test(text) ? `'${text}` : text }
 const csvCell = value => `"${safeCell(value).replaceAll('"', '""')}"`
+const pdfText = value => String(value ?? '').replace(/[\\()]/g, '\\$&').replace(/[^\x20-\x7E]/g, '?')
+function simplePdf(title, subtitle, rows) {
+  const lines = [title, subtitle, '', 'Student | Status | Lessons | Released average | Pending grading', ...rows.map(row => `${row.name} | ${row.assignment_status} | ${row.completed_lessons}/${row.published_lessons} | ${row.released_average == null ? '—' : `${Number(row.released_average).toFixed(1)}%`} | ${row.pending_evaluations}`)]
+  const pages = []; for (let i = 0; i < lines.length; i += 42) pages.push(lines.slice(i, i + 42))
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${pages.length} >>`]
+  pages.forEach((page, index) => { const content = `BT /F1 10 Tf 48 790 Td ${page.map((line, n) => `${n ? '0 -17 Td ' : ''}(${pdfText(line)}) Tj`).join('\n')} ET`; const pageId = 3 + index * 3; objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${pageId + 1} 0 R >> >> /Contents ${pageId + 2} 0 R >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`) })
+  let output = '%PDF-1.4\n'; const offsets = [0]; objects.forEach((object, i) => { offsets.push(Buffer.byteLength(output)); output += `${i + 1} 0 obj\n${object}\nendobj\n` }); const start = Buffer.byteLength(output); output += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.slice(1).map(x => `${String(x).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`; return Buffer.from(output)
+}
 router.get('/teacher/reports/course/:courseId.csv', staff, async (req, res) => {
   try {
     if (!await teacherOwnsCourse(req, req.params.courseId)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
@@ -367,6 +375,17 @@ router.get('/teacher/reports/course/:courseId.xlsx', staff, async (req, res) => 
     const contents = XLSX.write(book, { type: 'buffer', bookType: 'xlsx', compression: true })
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="brainmantra-course-${req.params.courseId}-progress.xlsx"`); res.send(contents)
   } catch { res.status(500).json({ message: 'Could not create workbook.' }) }
+})
+
+router.get('/teacher/reports/course/:courseId.pdf', staff, async (req, res) => {
+  try {
+    if (!await teacherOwnsCourse(req, req.params.courseId)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
+    const course = await pool.query('SELECT title,level_number FROM lms_courses WHERE id=$1', [req.params.courseId])
+    if (!course.rows[0]) return res.status(404).json({ message: 'Course not found.' })
+    const report = await pool.query(`SELECT s.name,ca.status assignment_status,COUNT(DISTINCT l.id) FILTER(WHERE l.status='published') published_lessons,COUNT(DISTINCT p.lesson_id) FILTER(WHERE p.completed) completed_lessons,AVG(t.percentage) FILTER(WHERE t.result_released) released_average,COUNT(DISTINCT t.id) FILTER(WHERE t.status='pending_manual_grading') pending_evaluations FROM lms_course_assignments ca JOIN students s ON s.id=ca.student_id LEFT JOIN lms_modules m ON m.course_id=ca.course_id AND m.status='published' LEFT JOIN lms_lessons l ON l.module_id=m.id LEFT JOIN lms_lesson_progress p ON p.lesson_id=l.id AND p.student_id=s.id LEFT JOIN lms_assessments a ON a.course_id=ca.course_id LEFT JOIN lms_assessment_attempts_v2 t ON t.assessment_id=a.id AND t.student_id=s.id WHERE ca.course_id=$1 AND ca.status IN ('assigned','in_progress','completed') GROUP BY s.id,ca.status ORDER BY s.name`, [req.params.courseId])
+    const file = simplePdf('BrainMantra LMS — Course Progress', `Level ${course.rows[0].level_number}: ${course.rows[0].title} | Generated ${new Date().toLocaleDateString()}`, report.rows.length ? report.rows : [{ name: 'No assigned students', assignment_status: '—', completed_lessons: 0, published_lessons: 0, released_average: null, pending_evaluations: 0 }])
+    res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `attachment; filename="brainmantra-course-${req.params.courseId}-progress.pdf"`); res.send(file)
+  } catch { res.status(500).json({ message: 'Could not create PDF report.' }) }
 })
 
 router.get('/teacher/gradebook/:courseId/students/:studentId', staff, async (req, res) => {
