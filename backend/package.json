@@ -7,7 +7,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "migrate": "node migrate.js"
+    "migrate": "node migrate.js",
+    "lms:migrate": "node lms-migrate.js",
+    "lms:seed-courses": "node seed-lms-courses.js",
+    "seed:teacher": "node seed-initial-teacher.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
