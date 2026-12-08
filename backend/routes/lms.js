@@ -181,14 +181,165 @@ router.post('/teacher/attempts/:id/grade',staff,async(req,res)=>{const client=aw
 router.post('/teacher/attempts/:id/release-result',staff,async(req,res)=>{try{const r=await pool.query("UPDATE lms_assessment_attempts_v2 SET result_released=TRUE WHERE id=$1 AND status='evaluated' RETURNING *",[req.params.id]);if(!r.rows[0])return res.status(409).json({message:'Evaluate the attempt before release.'});res.json(r.rows[0])}catch{res.status(500).json({message:'Could not release result.'})}})
 router.get('/student/results',requireStudent,async(req,res)=>{try{const r=await pool.query(`SELECT t.id,t.score,t.total_marks,t.percentage,t.passed,t.submitted_at,t.feedback,a.title,c.title course_title FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id JOIN lms_courses c ON c.id=a.course_id WHERE t.student_id=$1 AND t.result_released=TRUE ORDER BY t.submitted_at DESC`,[req.student.id]);res.json(r.rows)}catch{res.status(500).json({message:'Could not load results.'})}})
 
-router.get('/teacher/gradebook/:courseId',staff,async(req,res)=>{try{const r=await pool.query(`SELECT s.id,s.name,s.username,COALESCE(AVG(t.percentage) FILTER(WHERE t.status='evaluated'),NULL) average_percentage,COUNT(t.id) FILTER(WHERE t.status='pending_manual_grading') pending_evaluations,COUNT(t.id) FILTER(WHERE t.result_released) released_results FROM students s JOIN lms_course_assignments ca ON ca.student_id=s.id LEFT JOIN lms_assessments a ON a.course_id=ca.course_id AND a.status='published' LEFT JOIN lms_assessment_attempts_v2 t ON t.assessment_id=a.id AND t.student_id=s.id WHERE ca.course_id=$1 AND ca.status IN ('assigned','in_progress','completed') GROUP BY s.id ORDER BY s.name`,[req.params.courseId]);res.json(r.rows)}catch{res.status(500).json({message:'Could not load gradebook.'})}})
+router.get('/teacher/gradebook/:courseId',staff,async(req,res)=>{try{if(!await teacherOwnsCourse(req,req.params.courseId))return res.status(403).json({message:'You are not authorised to manage this course.'});const r=await pool.query(`SELECT s.id,s.name,s.username,COALESCE(AVG(t.percentage) FILTER(WHERE t.status='evaluated'),NULL) average_percentage,COUNT(t.id) FILTER(WHERE t.status='pending_manual_grading') pending_evaluations,COUNT(t.id) FILTER(WHERE t.result_released) released_results FROM students s JOIN lms_course_assignments ca ON ca.student_id=s.id LEFT JOIN lms_assessments a ON a.course_id=ca.course_id AND a.status='published' LEFT JOIN lms_assessment_attempts_v2 t ON t.assessment_id=a.id AND t.student_id=s.id WHERE ca.course_id=$1 AND ca.status IN ('assigned','in_progress','completed') GROUP BY s.id ORDER BY s.name`,[req.params.courseId]);res.json(r.rows)}catch{res.status(500).json({message:'Could not load gradebook.'})}})
 router.get('/student/progress',requireStudent,async(req,res)=>{try{const r=await pool.query(`SELECT c.id,c.title,COUNT(DISTINCT l.id) FILTER(WHERE l.status='published') lessons,COUNT(DISTINCT p.lesson_id) FILTER(WHERE p.completed) completed_lessons,AVG(t.percentage) FILTER(WHERE t.result_released) average_score FROM lms_course_assignments ca JOIN lms_courses c ON c.id=ca.course_id LEFT JOIN lms_modules m ON m.course_id=c.id AND m.status='published' LEFT JOIN lms_lessons l ON l.module_id=m.id AND l.status='published' LEFT JOIN lms_lesson_progress p ON p.lesson_id=l.id AND p.student_id=$1 LEFT JOIN lms_assessments a ON a.course_id=c.id LEFT JOIN lms_assessment_attempts_v2 t ON t.assessment_id=a.id AND t.student_id=$1 WHERE ca.student_id=$1 AND ca.status IN ('assigned','in_progress','completed') GROUP BY c.id`,[req.student.id]);res.json(r.rows)}catch{res.status(500).json({message:'Could not load progress.'})}})
-router.post('/teacher/announcements',staff,async(req,res)=>{try{const {course_id,title,message,status='draft',expires_at=null}=req.body;if(!course_id||!title||!message)return res.status(400).json({message:'Course, title, and message are required.'});const a=await pool.query(`INSERT INTO lms_announcements(course_id,title,message,status,published_at,expires_at,created_by) VALUES($1,$2,$3,$4,CASE WHEN $4='published' THEN NOW() ELSE NULL END,$5,$6) RETURNING *`,[course_id,title,message,status,expires_at,actorId(req)]);if(status==='published')await pool.query(`INSERT INTO lms_announcement_recipients(announcement_id,student_id) SELECT $1,student_id FROM lms_course_assignments WHERE course_id=$2 AND status IN ('assigned','in_progress','completed') ON CONFLICT DO NOTHING`,[a.rows[0].id,course_id]);res.status(201).json(a.rows[0])}catch{res.status(500).json({message:'Could not create announcement.'})}})
+router.post('/teacher/announcements',staff,async(req,res)=>{try{const {course_id,title,message,expires_at=null}=req.body;if(!Number.isInteger(course_id)||!title?.trim()||!message?.trim())return res.status(400).json({message:'Course, title, and message are required.'});if(!await teacherOwnsCourse(req,course_id))return res.status(403).json({message:'You are not authorised to manage this course.'});const a=await pool.query(`INSERT INTO lms_announcements(course_id,title,message,status,expires_at,created_by) VALUES($1,$2,$3,'draft',$4,$5) RETURNING *`,[course_id,title.trim(),cleanHtml(message),expires_at,actorId(req)]);res.status(201).json(a.rows[0])}catch{res.status(500).json({message:'Could not create announcement.'})}})
 router.get('/student/announcements',requireStudent,async(req,res)=>{try{const r=await pool.query(`SELECT a.*,c.title course_title,ar.read_at FROM lms_announcement_recipients ar JOIN lms_announcements a ON a.id=ar.announcement_id JOIN lms_courses c ON c.id=a.course_id WHERE ar.student_id=$1 AND a.status='published' AND (a.expires_at IS NULL OR a.expires_at>NOW()) ORDER BY a.published_at DESC`,[req.student.id]);res.json(r.rows)}catch{res.status(500).json({message:'Could not load announcements.'})}})
 router.post('/student/announcements/:id/read',requireStudent,async(req,res)=>{try{await pool.query('UPDATE lms_announcement_recipients SET read_at=NOW() WHERE announcement_id=$1 AND student_id=$2',[req.params.id,req.student.id]);res.json({success:true})}catch{res.status(500).json({message:'Could not update announcement.'})}})
 router.get('/student/notifications',requireStudent,async(req,res)=>{try{const r=await pool.query('SELECT * FROM lms_notifications WHERE student_id=$1 ORDER BY created_at DESC LIMIT 50',[req.student.id]);res.json(r.rows)}catch{res.status(500).json({message:'Could not load notifications.'})}})
 router.post('/student/notifications/read-all',requireStudent,async(req,res)=>{try{await pool.query('UPDATE lms_notifications SET read_at=NOW() WHERE student_id=$1 AND read_at IS NULL',[req.student.id]);res.json({success:true})}catch{res.status(500).json({message:'Could not update notifications.'})}})
 router.get('/student/calendar',requireStudent,async(req,res)=>{try{const {from,to}=req.query;const r=await pool.query(`SELECT 'event' type,e.id,e.title,e.starts_at,e.ends_at,c.title course_title FROM lms_calendar_events e JOIN lms_courses c ON c.id=e.course_id JOIN lms_course_assignments ca ON ca.course_id=c.id WHERE ca.student_id=$1 AND ca.status IN ('assigned','in_progress','completed') AND ($2::timestamptz IS NULL OR e.starts_at>=$2) AND ($3::timestamptz IS NULL OR e.starts_at<=$3) UNION ALL SELECT 'assessment',a.id,a.title,COALESCE(a.starts_at,a.created_at),a.due_at,c.title FROM lms_assessments a JOIN lms_courses c ON c.id=a.course_id JOIN lms_course_assignments ca ON ca.course_id=c.id WHERE ca.student_id=$1 AND ca.status IN ('assigned','in_progress','completed') AND a.status='published' ORDER BY starts_at`,[req.student.id,from||null,to||null]);res.json(r.rows)}catch{res.status(500).json({message:'Could not load calendar.'})}})
-router.post('/teacher/calendar',staff,async(req,res)=>{try{const {course_id,title,description='',starts_at,ends_at=null}=req.body;if(!course_id||!title||!starts_at)return res.status(400).json({message:'Course, title, and start time are required.'});const r=await pool.query('INSERT INTO lms_calendar_events(course_id,title,description,starts_at,ends_at,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[course_id,title,description,starts_at,ends_at,actorId(req)]);res.status(201).json(r.rows[0])}catch{res.status(500).json({message:'Could not create calendar event.'})}})
+router.post('/teacher/calendar',staff,async(req,res)=>{try{const {course_id,title,description='',starts_at,ends_at=null}=req.body;if(!course_id||!title||!starts_at)return res.status(400).json({message:'Course, title, and start time are required.'});if(ends_at&&new Date(ends_at)<new Date(starts_at))return res.status(400).json({message:'End time cannot be before the start time.'});const allowed=await teacherOwnsCourse(req,course_id);if(!allowed)return res.status(403).json({message:'You are not authorised to manage this course.'});const r=await pool.query('INSERT INTO lms_calendar_events(course_id,title,description,starts_at,ends_at,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[course_id,title.trim(),cleanHtml(description),starts_at,ends_at,actorId(req)]);res.status(201).json(r.rows[0])}catch{res.status(500).json({message:'Could not create calendar event.'})}})
+
+// Stage 5C management endpoints.  They deliberately use the existing LMS tables
+// and course assignments; no legacy student data is copied or inferred.
+async function teacherOwnsCourse(req, courseId) {
+  if (req.teacher?.role === 'admin') return true
+  const course = await pool.query('SELECT level_number FROM lms_courses WHERE id=$1', [courseId])
+  if (!course.rows[0]) return false
+  const levels = req.teacher?.levels || []
+  const level = course.rows[0].level_number
+  return levels.includes(String(level)) || levels.includes(`Level ${level}`) || levels.includes(`L${level}`)
+}
+
+async function notifyStudent(client, { studentId, eventKey, title, message, link = null }) {
+  await client.query(`INSERT INTO lms_notifications(student_id,event_key,title,message,link)
+    VALUES($1,$2,$3,$4,$5) ON CONFLICT(event_key) DO NOTHING`, [studentId, eventKey, title, message, link])
+}
+
+async function notifyCourseStudents(client, courseId, event, exceptStudentId = null) {
+  const recipients = await client.query(`SELECT student_id FROM lms_course_assignments
+    WHERE course_id=$1 AND status IN ('assigned','in_progress','completed')`, [courseId])
+  for (const row of recipients.rows) {
+    if (row.student_id !== exceptStudentId) await notifyStudent(client, { ...event, studentId: row.student_id, eventKey: `${event.eventKey}:${row.student_id}` })
+  }
+}
+
+router.get('/teacher/announcements', staff, async (req, res) => {
+  try {
+    const rows = await pool.query(`SELECT a.*, c.title AS course_title,
+      COUNT(ar.student_id) AS recipients, COUNT(ar.student_id) FILTER (WHERE ar.read_at IS NOT NULL) AS reads
+      FROM lms_announcements a JOIN lms_courses c ON c.id=a.course_id
+      LEFT JOIN lms_announcement_recipients ar ON ar.announcement_id=a.id
+      GROUP BY a.id,c.title ORDER BY a.created_at DESC`)
+    const allowed = []
+    for (const item of rows.rows) if (await teacherOwnsCourse(req, item.course_id)) allowed.push(item)
+    res.json(allowed)
+  } catch { res.status(500).json({ message: 'Could not load announcements.' }) }
+})
+
+router.post('/teacher/announcements/:id/publish', staff, async (req, res) => {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const current = await client.query('SELECT * FROM lms_announcements WHERE id=$1 FOR UPDATE', [req.params.id])
+    if (!current.rows[0]) throw Object.assign(new Error('Announcement not found.'), { status: 404 })
+    if (!await teacherOwnsCourse(req, current.rows[0].course_id)) throw Object.assign(new Error('You are not authorised to manage this course.'), { status: 403 })
+    const item = current.rows[0]
+    const published = await client.query(`UPDATE lms_announcements SET status='published',published_at=COALESCE(published_at,NOW()),updated_at=NOW()
+      WHERE id=$1 RETURNING *`, [item.id])
+    await client.query(`INSERT INTO lms_announcement_recipients(announcement_id,student_id)
+      SELECT $1,student_id FROM lms_course_assignments WHERE course_id=$2 AND status IN ('assigned','in_progress','completed') ON CONFLICT DO NOTHING`, [item.id, item.course_id])
+    await notifyCourseStudents(client, item.course_id, { eventKey: `announcement:${item.id}`, title: 'New course announcement', message: item.title, link: '/lms/updates' })
+    await client.query('COMMIT')
+    res.json(published.rows[0])
+  } catch (error) { await client.query('ROLLBACK'); res.status(error.status || 500).json({ message: error.message || 'Could not publish announcement.' }) } finally { client.release() }
+})
+
+router.patch('/teacher/announcements/:id', staff, async (req, res) => {
+  try {
+    const current = await pool.query('SELECT * FROM lms_announcements WHERE id=$1', [req.params.id])
+    if (!current.rows[0]) return res.status(404).json({ message: 'Announcement not found.' })
+    if (current.rows[0].status !== 'draft') return res.status(409).json({ message: 'Only draft announcements can be edited.' })
+    if (!await teacherOwnsCourse(req, current.rows[0].course_id)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
+    const { title, message, expires_at } = req.body
+    const out = await pool.query(`UPDATE lms_announcements SET title=COALESCE($1,title),message=COALESCE($2,message),expires_at=$3,updated_at=NOW()
+      WHERE id=$4 RETURNING *`, [title?.trim() || null, message === undefined ? null : cleanHtml(message), expires_at || null, req.params.id])
+    res.json(out.rows[0])
+  } catch { res.status(500).json({ message: 'Could not update announcement.' }) }
+})
+
+router.get('/teacher/calendar', staff, async (req, res) => {
+  try {
+    const { from = null, to = null } = req.query
+    const rows = await pool.query(`SELECT e.*,c.title AS course_title FROM lms_calendar_events e JOIN lms_courses c ON c.id=e.course_id
+      WHERE ($1::timestamptz IS NULL OR e.starts_at >= $1) AND ($2::timestamptz IS NULL OR e.starts_at <= $2) ORDER BY e.starts_at`, [from, to])
+    const allowed = []
+    for (const item of rows.rows) if (await teacherOwnsCourse(req, item.course_id)) allowed.push(item)
+    res.json(allowed)
+  } catch { res.status(500).json({ message: 'Could not load calendar events.' }) }
+})
+
+router.patch('/teacher/calendar/:id', staff, async (req, res) => {
+  try {
+    const current = await pool.query('SELECT * FROM lms_calendar_events WHERE id=$1', [req.params.id])
+    if (!current.rows[0]) return res.status(404).json({ message: 'Calendar event not found.' })
+    if (!await teacherOwnsCourse(req, current.rows[0].course_id)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
+    const { title, description, starts_at, ends_at } = req.body
+    const start = starts_at || current.rows[0].starts_at
+    const end = ends_at === undefined ? current.rows[0].ends_at : ends_at
+    if (end && new Date(end) < new Date(start)) return res.status(400).json({ message: 'End time cannot be before the start time.' })
+    const out = await pool.query(`UPDATE lms_calendar_events SET title=COALESCE($1,title),description=COALESCE($2,description),starts_at=COALESCE($3,starts_at),ends_at=$4 WHERE id=$5 RETURNING *`, [title?.trim() || null, description === undefined ? null : cleanHtml(description), starts_at || null, end, req.params.id])
+    res.json(out.rows[0])
+  } catch { res.status(500).json({ message: 'Could not update calendar event.' }) }
+})
+
+router.delete('/teacher/calendar/:id', staff, async (req, res) => {
+  try {
+    const current = await pool.query('SELECT * FROM lms_calendar_events WHERE id=$1', [req.params.id])
+    if (!current.rows[0]) return res.status(404).json({ message: 'Calendar event not found.' })
+    if (!await teacherOwnsCourse(req, current.rows[0].course_id)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
+    await pool.query('DELETE FROM lms_calendar_events WHERE id=$1', [req.params.id])
+    res.status(204).end()
+  } catch { res.status(500).json({ message: 'Could not delete calendar event.' }) }
+})
+
+router.get('/student/notifications/unread-count', requireStudent, async (req, res) => {
+  try { const result = await pool.query('SELECT COUNT(*)::int AS count FROM lms_notifications WHERE student_id=$1 AND read_at IS NULL', [req.student.id]); res.json(result.rows[0]) }
+  catch { res.status(500).json({ message: 'Could not load notification count.' }) }
+})
+
+router.post('/student/notifications/:id/read', requireStudent, async (req, res) => {
+  try { const result = await pool.query('UPDATE lms_notifications SET read_at=NOW() WHERE id=$1 AND student_id=$2 RETURNING id', [req.params.id, req.student.id]); if (!result.rows[0]) return res.status(404).json({ message: 'Notification not found.' }); res.json({ success: true }) }
+  catch { res.status(500).json({ message: 'Could not update notification.' }) }
+})
+
+router.get('/teacher/analytics/:courseId', staff, async (req, res) => {
+  try {
+    if (!await teacherOwnsCourse(req, req.params.courseId)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
+    const result = await pool.query(`SELECT
+      (SELECT COUNT(*)::int FROM lms_course_assignments WHERE course_id=$1 AND status IN ('assigned','in_progress','completed')) AS assigned_students,
+      (SELECT COUNT(*)::int FROM lms_lessons l JOIN lms_modules m ON m.id=l.module_id WHERE m.course_id=$1 AND l.status='published' AND m.status='published') AS published_lessons,
+      (SELECT COUNT(*)::int FROM lms_assessments WHERE course_id=$1 AND status='published') AS published_assessments,
+      (SELECT COUNT(*)::int FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id WHERE a.course_id=$1 AND t.status='pending_manual_grading') AS pending_evaluations,
+      (SELECT AVG(t.percentage) FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id WHERE a.course_id=$1 AND t.result_released) AS released_average,
+      (SELECT COUNT(DISTINCT p.student_id)::int FROM lms_lesson_progress p JOIN lms_lessons l ON l.id=p.lesson_id JOIN lms_modules m ON m.id=l.module_id WHERE m.course_id=$1 AND p.completed) AS students_with_completed_lessons`, [req.params.courseId])
+    res.json(result.rows[0])
+  } catch { res.status(500).json({ message: 'Could not load course analytics.' }) }
+})
+
+const safeCell = value => { const text = String(value ?? ''); return /^[=+\-@]/.test(text) ? `'${text}` : text }
+const csvCell = value => `"${safeCell(value).replaceAll('"', '""')}"`
+router.get('/teacher/reports/course/:courseId.csv', staff, async (req, res) => {
+  try {
+    if (!await teacherOwnsCourse(req, req.params.courseId)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
+    const report = await pool.query(`SELECT s.id,s.name,s.username,ca.status assignment_status,
+      COUNT(DISTINCT l.id) FILTER(WHERE l.status='published') published_lessons,
+      COUNT(DISTINCT p.lesson_id) FILTER(WHERE p.completed) completed_lessons,
+      AVG(t.percentage) FILTER(WHERE t.result_released) released_average,
+      COUNT(DISTINCT t.id) FILTER(WHERE t.status='pending_manual_grading') pending_evaluations
+      FROM lms_course_assignments ca JOIN students s ON s.id=ca.student_id
+      LEFT JOIN lms_modules m ON m.course_id=ca.course_id AND m.status='published'
+      LEFT JOIN lms_lessons l ON l.module_id=m.id
+      LEFT JOIN lms_lesson_progress p ON p.lesson_id=l.id AND p.student_id=s.id
+      LEFT JOIN lms_assessments a ON a.course_id=ca.course_id
+      LEFT JOIN lms_assessment_attempts_v2 t ON t.assessment_id=a.id AND t.student_id=s.id
+      WHERE ca.course_id=$1 AND ca.status IN ('assigned','in_progress','completed') GROUP BY s.id,ca.status ORDER BY s.name`, [req.params.courseId])
+    const heading = ['Student ID','Student name','Username','Assignment status','Published lessons','Completed lessons','Released average (%)','Pending evaluations']
+    const body = report.rows.map(row => [row.id,row.name,row.username,row.assignment_status,row.published_lessons,row.completed_lessons,row.released_average,row.pending_evaluations].map(csvCell).join(','))
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="brainmantra-course-${req.params.courseId}-progress.csv"`)
+    res.send(`\uFEFF${heading.map(csvCell).join(',')}\n${body.join('\n')}\n`)
+  } catch { res.status(500).json({ message: 'Could not create report.' }) }
+})
 
 export default router

@@ -24,3 +24,16 @@ Run integration tests against a disposable PostgreSQL database, build the fronte
 ## Existing-level mapping decision
 
 No automatic legacy-level mapping is permitted. The LMS directory displays the original legacy level only to give teachers context for manual course assignment.
+
+## Stage 5C — partial continuation
+
+The following real-data workflows are available in this continuation:
+
+- Student updates page at `/lms/updates`, with targeted announcements, persisted announcement read state, notification history, individual/all notification read actions, and assigned-course calendar dates.
+- Teacher workspace at `/teacher/lms/workspace`, with course-scoped gradebook search, database-backed course metrics, announcement publication, calendar event creation, and CSV course-progress export.
+- New management APIs enforce the teacher's `assigned_levels` claim (or admin access) against the selected LMS course level. They do not infer course access from a student's legacy level.
+- Published announcements create idempotent student notifications using `lms_notifications.event_key`. CSV output is UTF-8 BOM encoded, escapes quotes/newlines, and prefixes spreadsheet formula-like values.
+
+New endpoints include `GET /teacher/analytics/:courseId`, `GET /teacher/reports/course/:courseId.csv`, `GET|PATCH|DELETE /teacher/calendar`, `GET /teacher/announcements`, `POST /teacher/announcements/:id/publish`, and student notification unread-count/individual-read endpoints. All are below `/api/lms`.
+
+Known incomplete Stage 5C work: assessment/assignment notification triggers, deadline scheduling, teacher editing controls in the workspace, paginated gradebook detail views, PDF/XLSX exports, and database-backed integration tests still require a disposable PostgreSQL `DATABASE_URL`. The current repository has no safe disposable database configured, so migration and full API integration testing have not been claimed as complete.

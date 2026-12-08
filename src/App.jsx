@@ -30,6 +30,8 @@ import LmsAssessmentsPage from './pages/LmsAssessmentsPage'
 import LmsAttemptPage from './pages/LmsAttemptPage'
 import LmsResultsPage from './pages/LmsResultsPage'
 import LmsProgressPage from './pages/LmsProgressPage'
+import LmsUpdatesPage from './pages/LmsUpdatesPage'
+import LmsTeacherWorkspace from './pages/LmsTeacherWorkspace'
 
 // Set to true to display the Maintenance Screen to students
 export const MAINTENANCE_MODE = false
@@ -80,6 +82,7 @@ function AppRoutes() {
       <Route path="/lms/attempts/:id" element={<ProtectedRoute><LmsAttemptPage /></ProtectedRoute>} />
       <Route path="/lms/results" element={<ProtectedRoute><LmsResultsPage /></ProtectedRoute>} />
       <Route path="/lms/progress" element={<ProtectedRoute><LmsProgressPage /></ProtectedRoute>} />
+      <Route path="/lms/updates" element={<ProtectedRoute><LmsUpdatesPage /></ProtectedRoute>} />
 
       {/* Admin */}
       <Route path="/admin"           element={<Navigate to="/" replace />} />
@@ -89,6 +92,7 @@ function AppRoutes() {
       <Route path="/teacher"           element={<Navigate to="/" replace />} />
       <Route path="/teacher/dashboard" element={<TeacherDashboard />} />
       <Route path="/teacher/lms" element={<LmsTeacherDashboard />} />
+      <Route path="/teacher/lms/workspace" element={<LmsTeacherWorkspace />} />
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
