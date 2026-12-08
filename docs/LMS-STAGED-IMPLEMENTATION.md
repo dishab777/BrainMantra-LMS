@@ -40,4 +40,8 @@ Deadline reminders are delivered by `POST /api/lms/internal/deadline-reminders`.
 
 New endpoints include `GET /teacher/analytics/:courseId`, `GET /teacher/gradebook/:courseId/students/:studentId`, `GET /teacher/reports/course/:courseId.{csv,xlsx}`, `GET|PATCH|DELETE /teacher/calendar`, `GET /teacher/announcements`, `POST /teacher/announcements/:id/publish`, and student notification unread-count/individual-read endpoints. All are below `/api/lms`.
 
-Known incomplete Stage 5C work: deadline scheduling deployment, teacher calendar month/week views and editing controls, paginated assessment-wise gradebook detail views, PDF exports, and database-backed integration tests still require a disposable PostgreSQL `DATABASE_URL`. The current repository has no safe disposable database configured, so migration and full API integration testing have not been claimed as complete.
+Known incomplete Stage 5C work: deadline scheduling deployment, teacher calendar month/week views and editing controls, paginated assessment-wise gradebook detail views, PDF exports, and broader application-level authorization/notification integration coverage. A disposable PostgreSQL migration/seed invariant suite is available and has been run locally; it must remain pointed at a non-production test database.
+
+## Disposable PostgreSQL verification
+
+The backend includes a guarded integration runner, `npm run test:lms:integration`. It refuses any URL except a local database whose name includes `test`. It creates only synthetic records and verifies that LMS migration and seed reruns preserve a pre-existing synthetic legacy student, create exactly eleven courses, do not duplicate the legacy student, and do not create legacy-level course assignments. Run it only after applying `npm run migrate`, `npm run lms:migrate`, and `npm run lms:seed-courses` to a disposable database such as `postgresql://...@localhost:5433/brainmantra_lms_test`.
