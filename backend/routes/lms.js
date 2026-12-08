@@ -1,6 +1,7 @@
 /** Stage 2 LMS API. Legacy student level is intentionally never used for course enrolment. */
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
+import * as XLSX from 'xlsx'
 import pool from '../db.js'
 import { requireStudent, requireTeacher } from '../middleware/auth.js'
 
@@ -122,14 +123,15 @@ router.post('/teacher/assignments', staff, async (req, res) => {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
-    const course = await client.query('SELECT id,is_active FROM lms_courses WHERE id=$1 FOR UPDATE', [course_id])
+    if (!await teacherOwnsCourse(req, course_id)) throw Object.assign(new Error('You are not authorised to manage this course.'), { status: 403 })
+    const course = await client.query('SELECT id,title,is_active FROM lms_courses WHERE id=$1 FOR UPDATE', [course_id])
     if (!course.rows[0]) throw Object.assign(new Error('Course not found.'), { status: 404 })
     if (!course.rows[0].is_active) throw Object.assign(new Error('Activate the course before assigning it.'), { status: 409 })
     const created = []
     for (const studentId of [...new Set(student_ids.map(Number))]) {
       const insert = await client.query(`INSERT INTO lms_course_assignments (student_id,course_id,assigned_by,due_at,teacher_instructions)
         VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING *`, [studentId, course_id, actorId(req), due_at, instructions])
-      if (insert.rows[0]) created.push(insert.rows[0])
+      if (insert.rows[0]) { created.push(insert.rows[0]); await notifyStudent(client, { studentId, eventKey: `course-assignment:${insert.rows[0].id}`, title: 'New course assigned', message: `You have been assigned ${course.rows[0].title}.`, link: '/lms' }) }
     }
     await client.query('COMMIT'); res.status(201).json({ assignments: created, skipped: student_ids.length - created.length })
   } catch (error) { await client.query('ROLLBACK'); res.status(error.status || 500).json({ message: error.message || 'Could not create assignments.' }) } finally { client.release() }
@@ -340,6 +342,47 @@ router.get('/teacher/reports/course/:courseId.csv', staff, async (req, res) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="brainmantra-course-${req.params.courseId}-progress.csv"`)
     res.send(`\uFEFF${heading.map(csvCell).join(',')}\n${body.join('\n')}\n`)
   } catch { res.status(500).json({ message: 'Could not create report.' }) }
+})
+
+router.get('/teacher/reports/course/:courseId.xlsx', staff, async (req, res) => {
+  try {
+    if (!await teacherOwnsCourse(req, req.params.courseId)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
+    const report = await pool.query(`SELECT s.id,s.name,s.username,ca.status assignment_status,
+      COUNT(DISTINCT l.id) FILTER(WHERE l.status='published') published_lessons,
+      COUNT(DISTINCT p.lesson_id) FILTER(WHERE p.completed) completed_lessons,
+      AVG(t.percentage) FILTER(WHERE t.result_released) released_average,
+      COUNT(DISTINCT t.id) FILTER(WHERE t.status='pending_manual_grading') pending_evaluations
+      FROM lms_course_assignments ca JOIN students s ON s.id=ca.student_id
+      LEFT JOIN lms_modules m ON m.course_id=ca.course_id AND m.status='published'
+      LEFT JOIN lms_lessons l ON l.module_id=m.id
+      LEFT JOIN lms_lesson_progress p ON p.lesson_id=l.id AND p.student_id=s.id
+      LEFT JOIN lms_assessments a ON a.course_id=ca.course_id
+      LEFT JOIN lms_assessment_attempts_v2 t ON t.assessment_id=a.id AND t.student_id=s.id
+      WHERE ca.course_id=$1 AND ca.status IN ('assigned','in_progress','completed') GROUP BY s.id,ca.status ORDER BY s.name`, [req.params.courseId])
+    const rows = report.rows.map(row => ({ 'Student ID': row.id, 'Student name': safeCell(row.name), Username: safeCell(row.username), 'Assignment status': row.assignment_status, 'Published lessons': Number(row.published_lessons), 'Completed lessons': Number(row.completed_lessons), 'Released average (%)': row.released_average === null ? null : Number(row.released_average), 'Pending evaluations': Number(row.pending_evaluations) }))
+    const sheet = XLSX.utils.json_to_sheet(rows, { header: ['Student ID','Student name','Username','Assignment status','Published lessons','Completed lessons','Released average (%)','Pending evaluations'] })
+    sheet['!cols'] = [12, 26, 20, 18, 18, 18, 22, 21].map(wch => ({ wch }))
+    const book = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book, sheet, 'Student progress')
+    const contents = XLSX.write(book, { type: 'buffer', bookType: 'xlsx', compression: true })
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="brainmantra-course-${req.params.courseId}-progress.xlsx"`); res.send(contents)
+  } catch { res.status(500).json({ message: 'Could not create workbook.' }) }
+})
+
+router.get('/teacher/gradebook/:courseId/students/:studentId', staff, async (req, res) => {
+  try {
+    if (!await teacherOwnsCourse(req, req.params.courseId)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
+    const student = await pool.query(`SELECT s.id,s.name,s.username,ca.status assignment_status,ca.assigned_at,ca.due_at,
+      COUNT(DISTINCT l.id) FILTER(WHERE l.status='published') AS published_lessons,
+      COUNT(DISTINCT p.lesson_id) FILTER(WHERE p.completed) AS completed_lessons
+      FROM students s JOIN lms_course_assignments ca ON ca.student_id=s.id
+      LEFT JOIN lms_modules m ON m.course_id=ca.course_id AND m.status='published'
+      LEFT JOIN lms_lessons l ON l.module_id=m.id LEFT JOIN lms_lesson_progress p ON p.lesson_id=l.id AND p.student_id=s.id
+      WHERE s.id=$1 AND ca.course_id=$2 AND ca.status IN ('assigned','in_progress','completed') GROUP BY s.id,ca.id`, [req.params.studentId, req.params.courseId])
+    if (!student.rows[0]) return res.status(404).json({ message: 'Student is not assigned to this course.' })
+    const attempts = await pool.query(`SELECT t.id,t.status,t.score,t.total_marks,t.percentage,t.result_released,t.submitted_at,t.feedback,a.id AS assessment_id,a.title
+      FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id WHERE t.student_id=$1 AND a.course_id=$2 ORDER BY t.submitted_at DESC NULLS LAST`, [req.params.studentId, req.params.courseId])
+    res.json({ student: student.rows[0], attempts: attempts.rows })
+  } catch { res.status(500).json({ message: 'Could not load student gradebook.' }) }
 })
 
 export default router
