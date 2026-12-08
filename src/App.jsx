@@ -26,6 +26,9 @@ import TeacherDashboard    from './pages/TeacherDashboard'
 import LmsDashboard        from './pages/LmsDashboard'
 import LmsCoursePage       from './pages/LmsCoursePage'
 import LmsTeacherDashboard from './pages/LmsTeacherDashboard'
+import LmsAssessmentsPage from './pages/LmsAssessmentsPage'
+import LmsAttemptPage from './pages/LmsAttemptPage'
+import LmsResultsPage from './pages/LmsResultsPage'
 
 // Set to true to display the Maintenance Screen to students
 export const MAINTENANCE_MODE = false
@@ -72,6 +75,9 @@ function AppRoutes() {
       <Route path="/profile"     element={<ProtectedRoute><StudentProfilePage /></ProtectedRoute>} />
       <Route path="/lms" element={<ProtectedRoute><LmsDashboard /></ProtectedRoute>} />
       <Route path="/lms/courses/:assignmentId" element={<ProtectedRoute><LmsCoursePage /></ProtectedRoute>} />
+      <Route path="/lms/assessments" element={<ProtectedRoute><LmsAssessmentsPage /></ProtectedRoute>} />
+      <Route path="/lms/attempts/:id" element={<ProtectedRoute><LmsAttemptPage /></ProtectedRoute>} />
+      <Route path="/lms/results" element={<ProtectedRoute><LmsResultsPage /></ProtectedRoute>} />
 
       {/* Admin */}
       <Route path="/admin"           element={<Navigate to="/" replace />} />
