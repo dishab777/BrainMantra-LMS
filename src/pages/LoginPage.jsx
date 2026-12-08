@@ -83,6 +83,7 @@ export default function LoginPage() {
         toast.success(`Welcome back, Teacher ${user.name}!`)
         navigate(redirectUrl)
       } else if (role === 'student') {
+        localStorage.setItem('abacus_lms_student_token', token)
         login(user)
         toast.success(`Welcome back, ${user.name}!`)
         navigate(redirectUrl)

@@ -1,3 +1,4 @@
+/* global process */
 /**
  * middleware/auth.js
  * JWT-based authentication middleware for admin and teacher routes.
@@ -17,6 +18,10 @@ export function signTeacherToken(teacher) {
     JWT_SECRET,
     { expiresIn: '8h' }
   )
+}
+
+export function signStudentToken(student) {
+  return jwt.sign({ role: 'student', id: student.id }, JWT_SECRET, { expiresIn: '8h' })
 }
 
 // ── Extract JWT from Authorization header or cookie ───────────────────────────
@@ -55,6 +60,19 @@ export function requireTeacher(req, res, next) {
       return res.status(403).json({ message: 'Teacher access required.' })
     }
     req.teacher = payload
+    next()
+  } catch {
+    return res.status(401).json({ message: 'Invalid or expired token.' })
+  }
+}
+
+export function requireStudent(req, res, next) {
+  const token = extractToken(req)
+  if (!token) return res.status(401).json({ message: 'Not authenticated.' })
+  try {
+    const payload = jwt.verify(token, JWT_SECRET)
+    if (payload.role !== 'student') return res.status(403).json({ message: 'Student access required.' })
+    req.student = payload
     next()
   } catch {
     return res.status(401).json({ message: 'Invalid or expired token.' })

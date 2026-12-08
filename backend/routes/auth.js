@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import pool from '../db.js'
-import { signAdminToken, signTeacherToken } from '../middleware/auth.js'
+import { signAdminToken, signTeacherToken, signStudentToken } from '../middleware/auth.js'
 import { logActivity } from '../utils/logger.js'
 
 const router = Router()
@@ -92,14 +92,14 @@ router.post('/login', async (req, res) => {
         await logActivity({ userType: 'student', userId: student.id, userLabel: student.name, action: 'login_success', req })
         return res.json({
           role: 'student',
-          redirectUrl: '/welcome',
+          token: signStudentToken(student),
+          redirectUrl: '/lms',
           user: {
             id: student.id,
             name: student.name,
             mobile: student.mobile,
             level: student.level,
             username: student.username,
-            plain_password: student.plain_password,
             xp_total: student.xp_total ?? 0,
             streak: student.streak ?? 0,
             longest_streak: student.longest_streak ?? 0,

@@ -17,7 +17,7 @@ export default function TeacherLogin() {
       const res = await teacherApi.post('/teachers/login', { email, password })
       localStorage.setItem('abacus_teacher_token', res.data.token)
       localStorage.setItem('abacus_teacher', JSON.stringify(res.data.teacher))
-      navigate('/teacher/dashboard')
+      navigate('/teacher/lms')
     } catch (err) {
       toast.error(err.response?.data?.message || 'Invalid credentials.')
     } finally {

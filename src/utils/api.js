@@ -6,6 +6,8 @@ const BASE = import.meta.env.VITE_API_URL || '/api'
 const api = axios.create({ baseURL: BASE, timeout: 15000 })
 
 api.interceptors.request.use(config => {
+  const lmsToken = localStorage.getItem('abacus_lms_student_token')
+  if (lmsToken) config.headers['Authorization'] = `Bearer ${lmsToken}`
   const stored = localStorage.getItem('abacus_student')
   if (stored) {
     try {

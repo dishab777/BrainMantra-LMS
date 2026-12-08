@@ -23,3 +23,9 @@ Remove-Item Env:TEACHER_INITIAL_PASSWORD
 ```
 
 The migration is additive: it does not edit or delete legacy student/challenge data. The course seed creates exactly eleven inactive course shells and never creates questions. The teacher seed has no public HTTP endpoint, does not put the password in command history, and will not overwrite an existing teacher account.
+
+## Stage 2 APIs
+
+All LMS endpoints are served below `/api/lms`. Teacher routes require a teacher/admin JWT; student routes require a student JWT. The core routes are `GET /teacher/dashboard`, `GET|POST /teacher/students`, `GET|PATCH /teacher/courses`, `POST /teacher/assignments`, `PATCH /teacher/assignments/:id/revoke`, and `GET /student/me/courses`.
+
+LMS assignments always reference the existing `students.id`. A student's legacy level is never converted into an LMS course assignment; only an explicit teacher assignment grants course access.

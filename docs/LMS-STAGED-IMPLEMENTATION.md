@@ -6,9 +6,12 @@
 - Seeds exactly eleven inactive course shells (`Level 1` through `Level 11`), with no generated questions.
 - Adds a CLI-only first-teacher bootstrap; no public teacher registration route is introduced.
 
-## Stage 2 — protected LMS API
+## Stage 2 — protected LMS access and assignment
 
-Implement teacher course/question management, student search and assignment APIs, and student JWT authentication. Existing students will retain their current IDs and legacy credentials; migration will be additive and opt-in, never destructive.
+- Adds JWT-protected student LMS access and teacher management APIs.
+- Existing students are queried directly from the legacy `students` table; no duplicate identity or data migration is performed.
+- Legacy levels remain historical metadata only. They are never mapped to LMS courses.
+- Every existing student begins with zero LMS assignments. A teacher must activate a course and explicitly assign it before it is available.
 
 ## Stage 3 — portal and assessment flow
 
@@ -20,4 +23,4 @@ Run integration tests against a disposable PostgreSQL database, build the fronte
 
 ## Existing-level mapping decision
 
-Legacy student values such as `beginner`, `l1`–`l8`, `alumni`, and `gm` do not map unambiguously to the requested eleven LMS levels. Stage 1 intentionally creates no LMS assignments. Before bulk assignment or automatic mapping, approve a mapping table so existing students are neither misassigned nor forced to register again.
+No automatic legacy-level mapping is permitted. The LMS directory displays the original legacy level only to give teachers context for manual course assignment.
