@@ -183,6 +183,22 @@ CREATE TABLE IF NOT EXISTS lms_assessment_responses (
   UNIQUE(attempt_id,assessment_question_id)
 );
 CREATE INDEX IF NOT EXISTS idx_lms_assessment_attempts_student ON lms_assessment_attempts_v2(student_id,assessment_id);
+
+CREATE TABLE IF NOT EXISTS lms_announcements (
+  id SERIAL PRIMARY KEY, course_id INTEGER NOT NULL REFERENCES lms_courses(id) ON DELETE RESTRICT, title TEXT NOT NULL, message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','archived')), attachment_url TEXT, published_at TIMESTAMPTZ, expires_at TIMESTAMPTZ,
+  created_by INTEGER REFERENCES teachers(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS lms_announcement_recipients (announcement_id INTEGER NOT NULL REFERENCES lms_announcements(id) ON DELETE RESTRICT, student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE RESTRICT, read_at TIMESTAMPTZ, PRIMARY KEY(announcement_id,student_id));
+CREATE TABLE IF NOT EXISTS lms_notifications (
+  id SERIAL PRIMARY KEY, student_id INTEGER REFERENCES students(id) ON DELETE RESTRICT, teacher_id INTEGER REFERENCES teachers(id) ON DELETE RESTRICT,
+  event_key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, message TEXT NOT NULL, link TEXT, read_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), CHECK(student_id IS NOT NULL OR teacher_id IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_lms_notifications_student ON lms_notifications(student_id,read_at,created_at DESC);
+CREATE TABLE IF NOT EXISTS lms_calendar_events (
+  id SERIAL PRIMARY KEY, course_id INTEGER REFERENCES lms_courses(id) ON DELETE RESTRICT, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', starts_at TIMESTAMPTZ NOT NULL, ends_at TIMESTAMPTZ, created_by INTEGER REFERENCES teachers(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), CHECK(ends_at IS NULL OR ends_at>=starts_at)
+);
+CREATE INDEX IF NOT EXISTS idx_lms_calendar_course_date ON lms_calendar_events(course_id,starts_at);
 `
 
 export async function migrateLms() {
