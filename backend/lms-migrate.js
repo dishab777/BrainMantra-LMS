@@ -99,6 +99,53 @@ CREATE TABLE IF NOT EXISTS lms_attempt_answers (
   UNIQUE (attempt_id, question_id)
 );
 CREATE INDEX IF NOT EXISTS idx_lms_answers_attempt ON lms_attempt_answers(attempt_id);
+
+ALTER TABLE lms_courses ADD COLUMN IF NOT EXISTS learning_objectives TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS lms_modules (
+  id SERIAL PRIMARY KEY,
+  course_id INTEGER NOT NULL REFERENCES lms_courses(id) ON DELETE RESTRICT,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  display_order INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+  created_by INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lms_modules_course ON lms_modules(course_id, display_order);
+
+CREATE TABLE IF NOT EXISTS lms_lessons (
+  id SERIAL PRIMARY KEY,
+  module_id INTEGER NOT NULL REFERENCES lms_modules(id) ON DELETE RESTRICT,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT '', content_format TEXT NOT NULL DEFAULT 'html',
+  video_url TEXT, display_order INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+  created_by INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+  published_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lms_lessons_module ON lms_lessons(module_id, display_order);
+
+CREATE TABLE IF NOT EXISTS lms_lesson_resources (
+  id SERIAL PRIMARY KEY,
+  lesson_id INTEGER NOT NULL REFERENCES lms_lessons(id) ON DELETE RESTRICT,
+  resource_name TEXT NOT NULL, resource_url TEXT NOT NULL, resource_type TEXT NOT NULL,
+  created_by INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lms_resources_lesson ON lms_lesson_resources(lesson_id);
+
+CREATE TABLE IF NOT EXISTS lms_lesson_progress (
+  id SERIAL PRIMARY KEY,
+  student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE RESTRICT,
+  course_id INTEGER NOT NULL REFERENCES lms_courses(id) ON DELETE RESTRICT,
+  module_id INTEGER NOT NULL REFERENCES lms_modules(id) ON DELETE RESTRICT,
+  lesson_id INTEGER NOT NULL REFERENCES lms_lessons(id) ON DELETE RESTRICT,
+  completed BOOLEAN NOT NULL DEFAULT FALSE, completed_at TIMESTAMPTZ, last_accessed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(student_id, lesson_id)
+);
+CREATE INDEX IF NOT EXISTS idx_lms_progress_student_course ON lms_lesson_progress(student_id, course_id);
 `
 
 export async function migrateLms() {
