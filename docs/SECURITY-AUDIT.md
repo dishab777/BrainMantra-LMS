@@ -6,6 +6,7 @@
 - Student, teacher, and admin routes verify signed JWT roles server-side.
 - LMS course access is assignment-based. Legacy student levels are never used for LMS authorization.
 - Teacher course ownership is now enforced for course visibility and mutation, modules, lessons, resources, question-bank access, assessment creation/composition/publication, submissions, grading, reports, announcements, and calendar changes.
+- Course performance endpoints apply the same ownership check before returning assignment, activity, progress, or assessment aggregates. Administrators may view all courses through their admin JWT; legacy performance data remains a distinct endpoint and data model.
 - Student attempt reads/answers/submissions are scoped to the signed-in student. Student payloads omit answer keys, and results require explicit teacher release.
 - SQL queries use parameter binding. LMS notification event keys are unique, making publication/release/deadline notifications idempotent.
 - Login endpoints are rate limited to 20 requests per 15 minutes per client. CORS rejects browser origins not listed in `CORS_ORIGIN`; non-browser scheduler/test calls without an Origin remain supported.

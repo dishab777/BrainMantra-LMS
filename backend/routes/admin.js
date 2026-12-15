@@ -666,7 +666,26 @@ router.delete('/teacher-questions', requireAdmin, async (req, res) => {
   }
 })
 
-// ── GET /api/admin/performance ─────────────────────────────────────// ── GET /api/admin/activity-log ───────────────────────────────────────────────
+// ── GET /api/admin/performance ───────────────────────────────────────────────
+// Legacy challenge analytics. LMS analytics live under /api/lms/teacher/courses
+// so the two datasets cannot accidentally be combined in the portal.
+router.get('/performance', requireAdmin, async (_req, res) => {
+  try {
+    const [xpLeaderboard, levelComparison] = await Promise.all([
+      pool.query(`SELECT id,name,level,xp_total,streak FROM students ORDER BY xp_total DESC,id ASC LIMIT 20`),
+      pool.query(`SELECT s.level, AVG(d.accuracy) FILTER (WHERE d.completed) AS avg_accuracy,
+        AVG(d.time_taken_seconds) FILTER (WHERE d.completed) AS avg_time
+        FROM students s LEFT JOIN day_records d ON d.student_id=s.id
+        GROUP BY s.level ORDER BY s.level`),
+    ])
+    res.json({ xpLeaderboard: xpLeaderboard.rows, levelComparison: levelComparison.rows })
+  } catch (error) {
+    console.error('[admin/performance]', error)
+    res.status(500).json({ message: 'Could not load legacy performance analytics.' })
+  }
+})
+
+// ── GET /api/admin/activity-log ───────────────────────────────────────────────
 router.get('/activity-log', requireAdmin, async (req, res) => {
   res.json([])
 })

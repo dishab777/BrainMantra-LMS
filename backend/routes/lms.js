@@ -373,6 +373,55 @@ router.get('/teacher/analytics/:courseId', staff, async (req, res) => {
   } catch { res.status(500).json({ message: 'Could not load course analytics.' }) }
 })
 
+// Course performance is intentionally derived from explicit LMS assignments only.
+// It is shared by the admin and teacher course views; requireCourseOwnership keeps
+// a teacher from discovering another teacher's students or assessment results.
+router.get('/teacher/courses/:courseId/performance', staff, async (req, res) => {
+  try {
+    if (!await requireCourseOwnership(req, res, req.params.courseId)) return
+    const course = await pool.query('SELECT id,title,level_number,is_active FROM lms_courses WHERE id=$1', [req.params.courseId])
+    if (!course.rows[0]) return res.status(404).json({ message: 'Course not found.' })
+    const metrics = await pool.query(`SELECT
+      (SELECT COUNT(*)::int FROM lms_course_assignments WHERE course_id=$1 AND status IN ('assigned','in_progress','completed')) assigned_students,
+      (SELECT COUNT(DISTINCT p.student_id)::int FROM lms_lesson_progress p WHERE p.course_id=$1) students_with_activity,
+      (SELECT COUNT(*)::int FROM lms_modules WHERE course_id=$1 AND status='published') published_modules,
+      (SELECT COUNT(*)::int FROM lms_lessons l JOIN lms_modules m ON m.id=l.module_id WHERE m.course_id=$1 AND m.status='published' AND l.status='published') published_lessons,
+      (SELECT COUNT(*)::int FROM lms_lesson_progress WHERE course_id=$1 AND completed) completed_lessons,
+      (SELECT COUNT(*)::int FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id WHERE a.course_id=$1 AND t.submitted_at IS NOT NULL) assessment_participation,
+      (SELECT AVG(t.percentage) FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id WHERE a.course_id=$1 AND t.result_released) released_average,
+      (SELECT COUNT(*)::int FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id WHERE a.course_id=$1 AND t.status='pending_manual_grading') pending_grading`, [req.params.courseId])
+    const students = await pool.query(`SELECT s.id,s.name,s.username,ca.status assignment_status,ca.assigned_at,
+      COUNT(DISTINCT l.id) FILTER (WHERE l.status='published')::int AS published_lessons,
+      COUNT(DISTINCT p.lesson_id) FILTER (WHERE p.completed)::int AS completed_lessons,
+      AVG(t.percentage) FILTER (WHERE t.result_released) AS released_average,
+      COUNT(DISTINCT t.id) FILTER (WHERE t.submitted_at IS NOT NULL)::int AS submitted_attempts,
+      COUNT(DISTINCT t.id) FILTER (WHERE t.status='pending_manual_grading')::int AS pending_grading
+      FROM lms_course_assignments ca JOIN students s ON s.id=ca.student_id
+      LEFT JOIN lms_modules m ON m.course_id=ca.course_id AND m.status='published'
+      LEFT JOIN lms_lessons l ON l.module_id=m.id AND l.status='published'
+      LEFT JOIN lms_lesson_progress p ON p.lesson_id=l.id AND p.student_id=s.id
+      LEFT JOIN lms_assessments a ON a.course_id=ca.course_id AND a.status='published'
+      LEFT JOIN lms_assessment_attempts_v2 t ON t.assessment_id=a.id AND t.student_id=s.id
+      WHERE ca.course_id=$1 AND ca.status IN ('assigned','in_progress','completed')
+      GROUP BY s.id,ca.id ORDER BY s.name`, [req.params.courseId])
+    const assessments = await pool.query(`SELECT a.id,a.title,a.status,
+      COUNT(t.id) FILTER (WHERE t.submitted_at IS NOT NULL)::int AS submissions,
+      COUNT(t.id) FILTER (WHERE t.status='pending_manual_grading')::int AS pending_grading,
+      AVG(t.percentage) FILTER (WHERE t.result_released) AS released_average
+      FROM lms_assessments a LEFT JOIN lms_assessment_attempts_v2 t ON t.assessment_id=a.id
+      WHERE a.course_id=$1 GROUP BY a.id ORDER BY a.created_at DESC`, [req.params.courseId])
+    const distribution = await pool.query(`SELECT
+      CASE WHEN t.percentage < 50 THEN 'Below 50%' WHEN t.percentage < 70 THEN '50–69%' WHEN t.percentage < 85 THEN '70–84%' ELSE '85–100%' END AS band,
+      COUNT(*)::int AS count
+      FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id
+      WHERE a.course_id=$1 AND t.result_released GROUP BY band ORDER BY band`, [req.params.courseId])
+    res.json({ course: course.rows[0], metrics: metrics.rows[0], students: students.rows, assessments: assessments.rows, score_distribution: distribution.rows })
+  } catch (error) {
+    console.error('[lms course performance]', error)
+    res.status(500).json({ message: 'Could not load course performance.' })
+  }
+})
+
 const safeCell = value => { const text = String(value ?? ''); return /^[=+\-@]/.test(text) ? `'${text}` : text }
 const csvCell = value => `"${safeCell(value).replaceAll('"', '""')}"`
 const pdfText = value => String(value ?? '').replace(/[\\()]/g, '\\$&').replace(/[^\x20-\x7E]/g, '?')

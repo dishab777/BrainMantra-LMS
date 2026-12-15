@@ -48,5 +48,6 @@ Failure screenshots, videos, traces, and the HTML report are written to ignored 
 - Student login, assigned course visibility, published lesson completion, objective assessment answer save/submission, unreleased-result gating, updates/calendar, logout, and protected-route redirect.
 - An unassigned student attempting another student's assignment.
 - Teacher unified login, LMS course visibility, calendar creation/deletion, and logout.
+- HTTP coverage verifies course-performance data for an authorised teacher, rejects another teacher with `403`, and verifies that the separately labelled legacy performance endpoint responds.
 
 The current teacher UI does not expose complete browser-driven content/question/assessment authoring or grading controls. Those protected APIs are covered by `npm run test:lms:http`; expanding the teacher UI is a future product task, not something the browser test pretends to cover.

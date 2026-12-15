@@ -33,6 +33,14 @@ The first implementation increment adds authorised course cards and course-scope
 - Demo student has an explicit assignment; legacy level is not used for access.
 - Browser, HTTP, integration, build, and targeted-lint checks pass on the disposable database.
 
+## Course-first portal redesign — increment 2
+
+- The former blank legacy **Performance** tab is fixed: its API is now registered and failed legacy requests display an explicit message rather than a blank page.
+- LMS performance is course-scoped at `/admin/lms/courses/:courseId/performance` and `/teacher/lms/courses/:courseId/performance`. It uses explicit assignments, published content, lesson progress, assessment attempts, released results, and pending grading from PostgreSQL.
+- Administrators can select every seeded LMS course; teachers can select only course levels in their signed-in authorisation. The backend returns `403` before any unauthorised course data is queried.
+- The legacy dashboard remains intact, but its metrics are labelled separately from the new LMS course overview. Course cards now link to course students and performance.
+- Workspace and gradebook links retain the selected authorised course through the `course` query parameter.
+
 ### External dependencies
 
 Production scheduler configuration, database backup/restore tests, monitoring, and deployed-domain verification require the hosting/database provider account. They are intentionally not simulated by repository code.

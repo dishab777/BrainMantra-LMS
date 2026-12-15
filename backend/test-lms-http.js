@@ -3,7 +3,7 @@
 import 'dotenv/config'
 import assert from 'node:assert/strict'
 import pool from './db.js'
-import { signStudentToken, signTeacherToken } from './middleware/auth.js'
+import { signAdminToken, signStudentToken, signTeacherToken } from './middleware/auth.js'
 
 const target = new URL(process.env.DATABASE_URL || 'postgresql://invalid')
 if (!['localhost', '127.0.0.1'].includes(target.hostname) || !/test/i.test(target.pathname)) throw new Error('Refusing HTTP tests outside a local test database.')
@@ -23,12 +23,15 @@ async function main() {
     const studentA = (await pool.query(`INSERT INTO students(name,mobile,level) VALUES($1,$2,'l1') RETURNING id`, [`HTTP Student A ${run}`,mobile(1)])).rows[0]
     const studentB = (await pool.query(`INSERT INTO students(name,mobile,level) VALUES($1,$2,'l2') RETURNING id`, [`HTTP Student B ${run}`,mobile(2)])).rows[0]
     await pool.query('INSERT INTO lms_course_assignments(student_id,course_id,assigned_by) VALUES($1,$2,$3)', [studentA.id,course.id,teacherA.id])
-    const teacherAToken = signTeacherToken(teacherA), teacherBToken = signTeacherToken(teacherB), studentAToken = signStudentToken(studentA), studentBToken = signStudentToken(studentB)
+    const teacherAToken = signTeacherToken(teacherA), teacherBToken = signTeacherToken(teacherB), studentAToken = signStudentToken(studentA), studentBToken = signStudentToken(studentB), adminToken = signAdminToken({ id: 1, email: 'http-admin@test.local' })
     assert.equal((await request('/lms/teacher/calendar')).status, 401)
     assert.equal((await request('/lms/teacher/calendar', { headers:token(studentAToken) })).status, 403)
     assert.equal((await request(`/lms/teacher/gradebook/${course.id}/attempts`, { headers:token(teacherBToken) })).status, 403)
     assert.equal((await request(`/lms/teacher/courses/${course.id}/students`, { headers:token(teacherBToken) })).status, 403)
     assert.equal((await request(`/lms/teacher/courses/${course.id}/students`, { headers:token(teacherAToken) })).status, 200)
+    const performance = await request(`/lms/teacher/courses/${course.id}/performance`, { headers:token(teacherAToken) }); assert.equal(performance.status, 200); assert.equal((await performance.json()).course.id, course.id)
+    assert.equal((await request(`/lms/teacher/courses/${course.id}/performance`, { headers:token(teacherBToken) })).status, 403)
+    assert.equal((await request('/admin/performance', { headers:token(adminToken) })).status, 200)
     assert.equal((await request('/lms/teacher/questions', { method:'POST',headers:token(teacherBToken),body:JSON.stringify({course_id:course.id,prompt:'Forbidden question',question_type:'mcq',options:['A'],answer_key:{value:'A'}}) })).status, 403)
     assert.equal((await request(`/lms/student/courses/${course.id}/content`, { headers:token(studentBToken) })).status, 404)
     const created = await request('/lms/teacher/calendar', { method:'POST', headers:token(teacherAToken), body:JSON.stringify({ course_id:course.id,title:'HTTP test event',starts_at:'2030-01-10T10:00:00Z',ends_at:'2030-01-10T11:00:00Z' }) }); assert.equal(created.status, 201); const event = await created.json()

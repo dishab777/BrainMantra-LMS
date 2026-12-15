@@ -164,10 +164,13 @@ function StatCard({ icon, label, value, color }) {
 function OverviewTab() {
   const navigate = useNavigate()
   const [stats, setStats] = useState(null)
+  const [lmsCourses, setLmsCourses] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    adminApi.get('/admin/stats').then(r => { setStats(r.data); setLoading(false) }).catch(() => setLoading(false))
+    Promise.all([adminApi.get('/admin/stats'), adminApi.get('/lms/teacher/courses')])
+      .then(([legacy, lms]) => { setStats(legacy.data); setLmsCourses(lms.data); setLoading(false) })
+      .catch(() => setLoading(false))
   }, [])
 
   if (loading) return <div className="loading-screen" style={{ minHeight: 'unset', height: 300 }}><div className="spinner" /></div>
@@ -181,6 +184,14 @@ function OverviewTab() {
         <h1 style={{ fontSize: '1.6rem', margin: 0 }}>Dashboard Overview</h1>
         <button className="btn btn-admin btn-sm" onClick={() => navigate('/leaderboard')}>🏆 View Weekly Leaderboard</button>
       </div>
+
+      <section className="card" style={{ padding: '1.25rem', marginBottom: '1.5rem', borderTop: '3px solid var(--primary)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'baseline' }}><div><p className="eyebrow">LMS OVERVIEW</p><h2 style={{ margin: 0 }}>Course management</h2><p style={{ color: 'var(--text-secondary)' }}>LMS assignments and learning activity are separate from the legacy challenge records below.</p></div><button className="btn btn-ghost" onClick={() => navigate('/admin/lms/courses')}>Open all LMS courses</button></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12, marginTop: 16 }}>{lmsCourses.map(course => <article key={course.id} style={{ padding: 14, background: 'var(--bg-elevated)', borderRadius: 10, border: '1px solid var(--border)' }}><strong>Level {course.level_number}</strong><small style={{ display: 'block', marginTop: 4 }}>{course.title}</small><p style={{ margin: '10px 0', fontSize: '.85rem' }}>{course.assigned_students} assigned · {course.published_lessons} lessons</p><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/lms/courses/${course.id}/students`)}>Students</button><button className="btn btn-ghost btn-sm" onClick={() => navigate(`/admin/lms/courses/${course.id}/performance`)}>Performance</button></div></article>)}</div>
+        {!lmsCourses.length && <p style={{ marginTop: 16 }}>No LMS courses could be loaded. Check the administrator session and LMS database migration.</p>}
+      </section>
+
+      <h2 style={{ fontSize: '1.1rem', margin: '1.5rem 0 1rem' }}>Legacy BrainMantra overview</h2>
 
       <div className="stat-grid" style={{ marginBottom: '2rem' }}>
         <StatCard icon="👥" label="Total Students" value={totalStudents} />
@@ -2445,13 +2456,15 @@ const StudentPreviewModal = ({ sectionData, onClose }) => {
 function PerformanceTab() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
 
   useEffect(() => {
-    adminApi.get('/admin/performance').then(r => { setData(r.data); setLoading(false) }).catch(() => setLoading(false))
+    adminApi.get('/admin/performance').then(r => { setData(r.data); setLoading(false) }).catch(requestError => { setError(requestError.response?.data?.message || 'Legacy performance data is currently unavailable.'); setLoading(false) })
   }, [])
 
   if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}><div className="spinner" /></div>
-  if (!data) return null
+  if (!data) return <div className="animate-slide-up"><h1 style={{ fontSize: '1.6rem', marginBottom: '1rem' }}>Performance Analytics</h1><section className="card" style={{ padding: 20 }}><h2>LMS course performance</h2><p>Use the course-first LMS performance dashboard for assignments, lesson completion, assessment participation, released results, and pending grading.</p><button className="btn" onClick={() => navigate('/admin/lms/courses')}>Open LMS courses</button></section><section className="card" style={{ padding: 20, marginTop: 16 }}><h2>Legacy challenge performance</h2><p className="error-message">{error}</p><p>The legacy endpoint returned no data, so this page no longer fails silently. Legacy records and question workflows remain unchanged.</p></section></div>
 
   return (
     <div className="animate-slide-up">

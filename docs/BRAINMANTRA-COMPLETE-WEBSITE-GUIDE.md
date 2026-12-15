@@ -26,6 +26,8 @@ This guide reflects the current BrainMantra application. BrainMantra has a legac
 
 Teachers can open `/teacher/lms/courses` to see only their authorised LMS courses as cards, then open `/teacher/lms/courses/:courseId/students` for a course-scoped list of explicitly assigned students and their actual lesson/assessment progress. Administrators use the equivalent all-course routes at `/admin/lms/courses` and `/admin/lms/courses/:courseId/students`. The backend enforces the course permission; changing a URL does not grant a teacher another course's records.
 
+Use `/teacher/lms/courses/:courseId/performance` (or `/admin/lms/courses/:courseId/performance`) for a course performance dashboard. It shows assignment/activity counts, published content, completion, assessment participation, released averages, pending grading, score distribution, assessment participation, and assigned-student progress. The page always presents a loading, error, or honest empty state; it never substitutes legacy challenge data for LMS activity.
+
 ### 1. Manage courses and students
 
 1. Sign in as a teacher and open `/teacher/lms`.
@@ -113,6 +115,8 @@ Open `/lms/updates` for **Announcements**, **Notifications**, and **Calendar**. 
 | `/teacher/lms/gradebook` | Authenticated teacher | Assessment-wise gradebook |
 | `/teacher/lms/attempts/:id` | Authorised teacher | Detailed attempt grading |
 | `/teacher/lms/calendar` | Authenticated teacher | Calendar management |
+| `/teacher/lms/courses/:courseId/performance` | Authorised teacher | Course-scoped LMS performance |
+| `/admin/lms/courses/:courseId/performance` | Administrator | All-course LMS performance |
 
 ## Administrator/developer setup
 
