@@ -37,6 +37,8 @@ import LmsTeacherCalendarPage from './pages/LmsTeacherCalendarPage'
 import LmsAttemptGradingPage from './pages/LmsAttemptGradingPage'
 import LmsCourseManagementPage from './pages/LmsCourseManagementPage'
 import LmsCoursePerformancePage from './pages/LmsCoursePerformancePage'
+import LmsCourseSubmissionsPage from './pages/LmsCourseSubmissionsPage'
+import LmsCourseQuestionBankPage from './pages/LmsCourseQuestionBankPage'
 
 // Set to true to display the Maintenance Screen to students
 export const MAINTENANCE_MODE = false
@@ -95,6 +97,8 @@ function AppRoutes() {
       <Route path="/admin/lms/courses" element={<LmsCourseManagementPage role="admin" />} />
       <Route path="/admin/lms/courses/:courseId/students" element={<LmsCourseManagementPage role="admin" />} />
       <Route path="/admin/lms/courses/:courseId/performance" element={<LmsCoursePerformancePage role="admin" />} />
+      <Route path="/admin/lms/courses/:courseId/submissions" element={<LmsCourseSubmissionsPage role="admin" />} />
+      <Route path="/admin/lms/courses/:courseId/questions" element={<LmsCourseQuestionBankPage role="admin" />} />
 
       {/* Teacher */}
       <Route path="/teacher"           element={<Navigate to="/" replace />} />
@@ -103,6 +107,8 @@ function AppRoutes() {
       <Route path="/teacher/lms/courses" element={<LmsCourseManagementPage />} />
       <Route path="/teacher/lms/courses/:courseId/students" element={<LmsCourseManagementPage />} />
       <Route path="/teacher/lms/courses/:courseId/performance" element={<LmsCoursePerformancePage />} />
+      <Route path="/teacher/lms/courses/:courseId/submissions" element={<LmsCourseSubmissionsPage />} />
+      <Route path="/teacher/lms/courses/:courseId/questions" element={<LmsCourseQuestionBankPage />} />
       <Route path="/teacher/lms/workspace" element={<LmsTeacherWorkspace />} />
       <Route path="/teacher/lms/gradebook" element={<LmsGradebookPage />} />
       <Route path="/teacher/lms/calendar" element={<LmsTeacherCalendarPage />} />

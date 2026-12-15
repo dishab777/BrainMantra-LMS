@@ -446,11 +446,33 @@ router.get('/students/:id/day/:dayNum/responses', requireAdmin, async (req, res)
 router.get('/teachers', requireAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, name, email, assigned_levels, is_active, created_at FROM teachers ORDER BY created_at DESC`
+      `SELECT t.id,t.name,t.email,t.assigned_levels,t.is_active,t.created_at,
+        COALESCE((SELECT JSONB_AGG(JSONB_BUILD_OBJECT('id',c.id,'title',c.title,'level_number',c.level_number,'assigned_students',
+          (SELECT COUNT(*)::int FROM lms_course_assignments ca WHERE ca.course_id=c.id AND ca.status IN ('assigned','in_progress','completed'))) ORDER BY c.level_number)
+          FROM lms_courses c WHERE ARRAY[c.level_number::text,'l'||c.level_number::text,'level '||c.level_number::text] && COALESCE(t.assigned_levels,'{}'::text[])),'[]'::jsonb) AS lms_courses
+       FROM teachers t ORDER BY t.created_at DESC`
     )
     res.json(rows)
   } catch (err) {
     res.status(500).json({ message: 'Server error.' })
+  }
+})
+
+// Profile data is aggregation-only: changing a teacher's course responsibility
+// remains the existing, backwards-compatible assigned_levels update endpoint.
+router.get('/teachers/:id/profile', requireAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query(`SELECT t.id,t.name,t.email,t.assigned_levels,t.is_active,t.created_at,
+      COALESCE((SELECT JSONB_AGG(JSONB_BUILD_OBJECT('id',c.id,'title',c.title,'level_number',c.level_number,'assigned_students',
+        (SELECT COUNT(*)::int FROM lms_course_assignments ca WHERE ca.course_id=c.id AND ca.status IN ('assigned','in_progress','completed')),
+        'pending_grading',(SELECT COUNT(*)::int FROM lms_assessment_attempts_v2 a JOIN lms_assessments x ON x.id=a.assessment_id WHERE x.course_id=c.id AND a.status='pending_manual_grading')) ORDER BY c.level_number)
+        FROM lms_courses c WHERE ARRAY[c.level_number::text,'l'||c.level_number::text,'level '||c.level_number::text] && COALESCE(t.assigned_levels,'{}'::text[])),'[]'::jsonb) AS lms_courses
+      FROM teachers t WHERE t.id=$1`, [req.params.id])
+    if (!rows[0]) return res.status(404).json({ message: 'Teacher not found.' })
+    res.json(rows[0])
+  } catch (error) {
+    console.error('[admin/teacher profile]', error)
+    res.status(500).json({ message: 'Could not load teacher profile.' })
   }
 })
 

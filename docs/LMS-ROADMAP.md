@@ -41,6 +41,13 @@ The first implementation increment adds authorised course cards and course-scope
 - The legacy dashboard remains intact, but its metrics are labelled separately from the new LMS course overview. Course cards now link to course students and performance.
 - Workspace and gradebook links retain the selected authorised course through the `course` query parameter.
 
+## Course-first portal redesign — increment 3
+
+- LMS assessment submissions are available per course at `/admin/lms/courses/:courseId/submissions` and `/teacher/lms/courses/:courseId/submissions`. The page reuses the protected gradebook-attempt API and links to protected attempt review/grading.
+- LMS question banks are separate course resources at `/admin/lms/courses/:courseId/questions` and `/teacher/lms/courses/:courseId/questions`; question list responses deliberately omit answer keys.
+- The Admin **Student Answers** section now explicitly switches between LMS assessment submissions and legacy challenge submissions. Legacy records/exports remain unchanged.
+- Admin teacher management now exposes each teacher's LMS course responsibilities and explicit assigned-student/pending-grading summaries. Updating responsibilities remains the backwards-compatible `assigned_levels` authorization mechanism; no students, content, attempts, or assignments are deleted.
+
 ### External dependencies
 
 Production scheduler configuration, database backup/restore tests, monitoring, and deployed-domain verification require the hosting/database provider account. They are intentionally not simulated by repository code.

@@ -28,6 +28,8 @@ Teachers can open `/teacher/lms/courses` to see only their authorised LMS course
 
 Use `/teacher/lms/courses/:courseId/performance` (or `/admin/lms/courses/:courseId/performance`) for a course performance dashboard. It shows assignment/activity counts, published content, completion, assessment participation, released averages, pending grading, score distribution, assessment participation, and assigned-student progress. The page always presents a loading, error, or honest empty state; it never substitutes legacy challenge data for LMS activity.
 
+Use `/teacher/lms/courses/:courseId/submissions` for course-specific LMS assessment attempts. Filter by assessment, student, and grading status, then open a protected attempt review. `/teacher/lms/courses/:courseId/questions` is the separate LMS question bank. It supports course-authorised question creation and filters; the legacy challenge Question Builder and Question Bank remain separate Admin Portal functions.
+
 ### 1. Manage courses and students
 
 1. Sign in as a teacher and open `/teacher/lms`.
@@ -117,6 +119,10 @@ Open `/lms/updates` for **Announcements**, **Notifications**, and **Calendar**. 
 | `/teacher/lms/calendar` | Authenticated teacher | Calendar management |
 | `/teacher/lms/courses/:courseId/performance` | Authorised teacher | Course-scoped LMS performance |
 | `/admin/lms/courses/:courseId/performance` | Administrator | All-course LMS performance |
+| `/teacher/lms/courses/:courseId/submissions` | Authorised teacher | Course-scoped LMS assessment attempts |
+| `/admin/lms/courses/:courseId/submissions` | Administrator | All-course LMS assessment attempts |
+| `/teacher/lms/courses/:courseId/questions` | Authorised teacher | Course-scoped LMS question bank |
+| `/admin/lms/courses/:courseId/questions` | Administrator | LMS question bank for any course |
 
 ## Administrator/developer setup
 

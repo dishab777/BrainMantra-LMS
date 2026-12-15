@@ -786,6 +786,8 @@ function StudentsTab() {
 ────────────────────────────────────────────────────────────────────────────── */
 function TeachersTab() {
   const [teachers, setTeachers] = useState([])
+  const [search, setSearch] = useState('')
+  const [selectedTeacher, setSelectedTeacher] = useState(null)
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -802,7 +804,7 @@ function TeachersTab() {
   useEffect(() => { fetch() }, [])
 
   const openCreate = () => { setEditing(null); setForm({ name: '', email: '', password: '', assigned_levels: [], is_active: true }); setShowForm(true) }
-  const openEdit = (t) => { setEditing(t); setForm({ name: t.name, email: t.email, password: '', assigned_levels: t.assigned_levels || [], is_active: t.is_active }); setShowForm(true) }
+  const openEdit = (t) => { setEditing(t); setForm({ name: t.name, email: t.email, password: '', assigned_levels: [...new Set((t.assigned_levels || []).map(level => String(level).toLowerCase().replace('level ', '').replace(/^l/, '')).filter(level => /^(?:[1-9]|1[01])$/.test(level)))], is_active: t.is_active }); setShowForm(true) }
 
   const toggleLevel = (l) => {
     setForm(f => ({ ...f, assigned_levels: f.assigned_levels.includes(l) ? f.assigned_levels.filter(x => x !== l) : [...f.assigned_levels, l] }))
@@ -841,10 +843,11 @@ function TeachersTab() {
     } catch { toast.error('Could not reactivate.') }
   }
 
+  const visibleTeachers = teachers.filter(teacher => `${teacher.name} ${teacher.email} ${(teacher.lms_courses || []).map(course => course.title).join(' ')}`.toLowerCase().includes(search.toLowerCase()))
   return (
     <div className="animate-slide-up">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <h1 style={{ fontSize: '1.6rem' }}>Teachers</h1>
+        <div><h1 style={{ fontSize: '1.6rem', margin: 0 }}>Teachers & LMS course responsibilities</h1><p style={{ color: 'var(--text-secondary)' }}>Only administrators can change authorised LMS course levels.</p></div>
         <button className="btn btn-admin btn-sm" onClick={openCreate}>+ Add Teacher</button>
       </div>
 
@@ -867,14 +870,14 @@ function TeachersTab() {
               <input type="password" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} {...(!editing ? { required: true } : {})} />
             </div>
             <div className="form-group">
-              <label className="form-label">Assigned Levels</label>
+              <label className="form-label">Authorised LMS courses</label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' }}>
-                {LEVELS.map(l => (
+                {Array.from({ length: 11 }, (_, index) => String(index + 1)).map(l => (
                   <button key={l} type="button"
                     className={`btn btn-sm ${form.assigned_levels.includes(l) ? 'btn-primary' : 'btn-ghost'}`}
                     onClick={() => toggleLevel(l)}
                   >
-                    {LEVEL_LABELS[l]}
+                    Level {l}
                   </button>
                 ))}
               </div>
@@ -893,24 +896,29 @@ function TeachersTab() {
         </div>
       )}
 
+      <div className="card" style={{ padding: 14, marginBottom: 16 }}><label>Search teachers<input value={search} onChange={event => setSearch(event.target.value)} placeholder="Name, email, or LMS course" /></label></div>
+
+      {selectedTeacher && <section className="card" style={{ padding: 18, marginBottom: 16 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div><h2 style={{ margin: 0 }}>{selectedTeacher.name}</h2><p>{selectedTeacher.email} · {selectedTeacher.is_active ? 'Active' : 'Inactive'}</p></div><button className="btn btn-ghost btn-sm" onClick={() => setSelectedTeacher(null)}>Close</button></div><h3>Authorised LMS courses</h3>{selectedTeacher.lms_courses?.length ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{selectedTeacher.lms_courses.map(course => <span className="badge badge-info" key={course.id}>Level {course.level_number}: {course.title} · {course.assigned_students} students · {course.pending_grading || 0} pending</span>)}</div> : <p>No LMS course responsibilities assigned.</p>}<button className="btn btn-ghost btn-sm" style={{ marginTop: 12 }} onClick={() => openEdit(selectedTeacher)}>Edit course responsibilities</button></section>}
+
       {loading ? <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem' }}><div className="spinner" /></div> : (
         <div style={{ overflowX: 'auto', background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)' }}>
           <table className="data-table">
             <thead><tr><th>Name</th><th>Email</th><th>Levels</th><th>Status</th><th>Created</th><th></th></tr></thead>
             <tbody>
-              {teachers.map(t => (
+              {visibleTeachers.map(t => (
                 <tr key={t.id}>
                   <td style={{ fontWeight: 600 }}>{t.name}</td>
                   <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{t.email}</td>
                   <td>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
-                      {(t.assigned_levels || []).map(l => <span key={l} className="badge badge-info">{LEVEL_LABELS[l] || l}</span>)}
+                      {(t.lms_courses || []).map(course => <span key={course.id} className="badge badge-info">L{course.level_number}: {course.title}</span>)}
+                      {!(t.lms_courses || []).length && <span style={{ color: 'var(--text-muted)' }}>No LMS courses</span>}
                     </div>
                   </td>
                   <td><span className={`badge ${t.is_active ? 'badge-success' : 'badge-error'}`}>{t.is_active ? 'Active' : 'Inactive'}</span></td>
                   <td style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{new Date(t.created_at).toLocaleDateString()}</td>
                   <td style={{ display: 'flex', gap: '0.5rem' }}>
-                    <button className="btn btn-ghost btn-sm" onClick={() => openEdit(t)}>Edit</button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setSelectedTeacher(t)}>Profile</button><button className="btn btn-ghost btn-sm" onClick={() => openEdit(t)}>Edit</button>
                     {t.is_active ? (
                       <button className="btn btn-sm" style={{ background: 'var(--error-bg)', color: 'var(--error)', border: '1px solid rgba(239,68,68,0.3)' }} onClick={() => handleDeactivate(t.id)}>Deactivate</button>
                     ) : (
@@ -919,7 +927,7 @@ function TeachersTab() {
                   </td>
                 </tr>
               ))}
-              {teachers.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>No teachers yet.</td></tr>}
+              {visibleTeachers.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>No teachers match this search.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -952,7 +960,7 @@ function QuestionBankTab() {
 
   return (
     <div className="animate-slide-up">
-      <h1 style={{ fontSize: '1.6rem', marginBottom: '1.5rem' }}>Question Bank</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><div><h1 style={{ fontSize: '1.6rem', margin: 0 }}>Legacy Challenge Question Bank</h1><p style={{ color: 'var(--text-secondary)' }}>Legacy questions remain separate from LMS course question banks.</p></div><button className="btn btn-ghost" onClick={() => window.location.assign('/admin/lms/courses')}>Open LMS course question banks</button></div>
       <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
         <select value={level} onChange={e => setLevel(e.target.value)} style={{ width: 160 }}>
           {LEVELS.map(l => <option key={l} value={l}>{LEVEL_LABELS[l]}</option>)}
@@ -986,7 +994,7 @@ function QuestionBankTab() {
                   <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{q.source_sheet} Q{q.source_question_number}</td>
                 </tr>
               ))}
-              {questions.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>No questions. Run the seed script to populate.</td></tr>}
+              {questions.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>No legacy questions match these filters. This does not affect the separate LMS question banks; no data has been seeded or changed.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -2526,6 +2534,14 @@ function PerformanceTab() {
   )
 }
 
+function SubmissionManagementTab() {
+  const [mode, setMode] = useState('lms')
+  const [courses, setCourses] = useState([])
+  const [loading, setLoading] = useState(true)
+  useEffect(() => { adminApi.get('/lms/teacher/courses').then(response => setCourses(response.data)).catch(() => toast.error('Could not load LMS submission courses.')).finally(() => setLoading(false)) }, [])
+  return <div className="animate-slide-up"><header style={{ marginBottom: 18 }}><h1 style={{ fontSize: '1.6rem', marginBottom: 4 }}>Submission management</h1><p style={{ color: 'var(--text-secondary)' }}>Legacy challenge answers and LMS assessment attempts use different records and stay separate.</p></header><div style={{ display: 'flex', gap: 8, marginBottom: 18 }}><button className={`btn ${mode === 'lms' ? '' : 'btn-ghost'}`} onClick={() => setMode('lms')}>LMS assessment submissions</button><button className={`btn ${mode === 'legacy' ? '' : 'btn-ghost'}`} onClick={() => setMode('legacy')}>Legacy challenge submissions</button></div>{mode === 'legacy' ? <StudentAnswersTab apiInstance={adminApi} isTeacherPortal={false} /> : loading ? <p>Loading LMS courses…</p> : <><section className="card" style={{ padding: 18 }}><h2>LMS assessment submissions</h2><p>Select a course to filter assessment attempts, review an attempt, grade descriptive answers, and release results using existing protected workflows.</p></section><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 14, marginTop: 16 }}>{courses.map(course => <article className="card" style={{ padding: 18 }} key={course.id}><span className="badge badge-info">Level {course.level_number}</span><h2 style={{ fontSize: '1.1rem', marginTop: 10 }}>{course.title}</h2><p>{course.published_assessments} published assessments · {course.pending_evaluations} pending grading</p><button className="btn" onClick={() => window.location.assign(`/admin/lms/courses/${course.id}/submissions`)}>View submissions</button></article>)}</div>{!courses.length && <p>No LMS courses are available. Verify LMS migrations and your administrator session.</p>}</>}</div>
+}
+
 /* ──────────────────────────────────────────────────────────────────────────────
    MAIN ADMIN DASHBOARD
 ────────────────────────────────────────────────────────────────────────────── */
@@ -2643,7 +2659,7 @@ export default function AdminDashboard() {
         <div style={{ flex: 1 }}>
           { tab === 'overview'  && <OverviewTab /> }
           { tab === 'students'  && <StudentsTab /> }
-          { tab === 'answers'   && <StudentAnswersTab apiInstance={adminApi} isTeacherPortal={false} /> }
+          { tab === 'answers'   && <SubmissionManagementTab /> }
           { tab === 'teachers'  && <TeachersTab /> }
           { tab === 'builder'   && <CustomFormsTab /> }
           { tab === 'qbank'     && <QuestionBankTab /> }

@@ -203,9 +203,9 @@ export default function StudentAnswersTab({ apiInstance, isTeacherPortal = false
       {/* Tab Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ fontSize: '1.6rem', marginBottom: '0.25rem' }}>Student Submitted Answers</h1>
+          <h1 style={{ fontSize: '1.6rem', marginBottom: '0.25rem' }}>Legacy Challenge Submissions</h1>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Browse, filter, and export detailed question-level submissions from all students.
+            Browse, filter, and export historical BrainMantra challenge answers. LMS assessment attempts are managed separately by course.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.75rem' }}>
