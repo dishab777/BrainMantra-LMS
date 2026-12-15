@@ -13,10 +13,11 @@ async function login(page, loginId) {
 test('student completes the assigned-course and objective-assessment journey', async ({ page }) => {
   await login(page, state.student.username)
   await expect(page).toHaveURL(/\/lms$/)
-  await expect(page.getByRole('heading', { name: state.course.title, exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: state.course.title, exact: true }).first()).toBeVisible()
   await page.getByRole('link', { name: 'Open course' }).click()
   await expect(page.getByRole('heading', { name: 'Learning materials', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Mark complete' }).first().click()
+  await page.getByRole('link', { name: 'Open lesson' }).first().click()
+  await page.getByRole('button', { name: 'Mark as complete' }).click()
   await expect(page.getByRole('button', { name: 'Completed' }).first()).toBeVisible()
   await page.goto('/lms/assessments')
   await expect(page.getByText(state.assessment.title)).toBeVisible()

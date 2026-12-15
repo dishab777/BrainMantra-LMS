@@ -37,6 +37,7 @@ async function main() {
     assert.equal((await request(`/admin/teachers/${teacherA.id}/profile`, { headers:token(teacherAToken) })).status, 403)
     assert.equal((await request('/lms/teacher/questions', { method:'POST',headers:token(teacherBToken),body:JSON.stringify({course_id:course.id,prompt:'Forbidden question',question_type:'mcq',options:['A'],answer_key:{value:'A'}}) })).status, 403)
     assert.equal((await request(`/lms/student/courses/${course.id}/content`, { headers:token(studentBToken) })).status, 404)
+    const studentDashboard = await request('/lms/student/dashboard', { headers:token(studentAToken) }); assert.equal(studentDashboard.status,200); assert.ok((await studentDashboard.json()).courses.some(item=>item.course_id===course.id))
     const moduleOneResponse = await request(`/lms/teacher/courses/${course.id}/modules`, { method:'POST',headers:token(teacherAToken),body:JSON.stringify({title:`HTTP module one ${run}`,status:'draft'}) }); assert.equal(moduleOneResponse.status,201); const moduleOne=await moduleOneResponse.json()
     const moduleTwoResponse = await request(`/lms/teacher/courses/${course.id}/modules`, { method:'POST',headers:token(teacherAToken),body:JSON.stringify({title:`HTTP module two ${run}`,status:'draft'}) }); assert.equal(moduleTwoResponse.status,201); const moduleTwo=await moduleTwoResponse.json()
     assert.equal((await request(`/lms/teacher/modules/${moduleOne.id}`, { method:'PUT',headers:token(teacherBToken),body:JSON.stringify({title:'forbidden'}) })).status,403)
