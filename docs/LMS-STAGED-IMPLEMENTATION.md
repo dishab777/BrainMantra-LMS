@@ -42,6 +42,8 @@ New endpoints include `GET /teacher/analytics/:courseId`, `GET /teacher/gradeboo
 
 The assessment-gradebook endpoint is `GET /teacher/gradebook/:courseId/attempts`. It supports bounded `page`/`page_size`, `search`, `assessment_id`, `status`, `released`, `sort`, and `direction` parameters. It applies course authorization before executing parameterized, stable attempt-level pagination.
 
+Teachers can use `/teacher/lms/calendar` for month, week, and agenda views. It is backed by the existing protected teacher calendar API and supports create, edit, and confirmed delete actions for teacher-created course events. Assessment events are intentionally not editable through this interface.
+
 Known incomplete Stage 5C work: deadline scheduling deployment, teacher calendar month/week views and editing controls, paginated assessment-wise gradebook detail views, PDF exports, and broader application-level authorization/notification integration coverage. A disposable PostgreSQL migration/seed invariant suite is available and has been run locally; it must remain pointed at a non-production test database.
 
 ## Disposable PostgreSQL verification
