@@ -427,6 +427,16 @@ router.get('/teacher/gradebook/:courseId/attempts', staff, async (req, res) => {
   } catch { res.status(500).json({ message: 'Could not load assessment gradebook.' }) }
 })
 
+router.get('/teacher/attempts/:id/details', staff, async (req, res) => {
+  try {
+    const attempt = await pool.query(`SELECT t.*,a.title assessment_title,a.course_id,c.title course_title,s.name student_name,s.username FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id JOIN lms_courses c ON c.id=a.course_id JOIN students s ON s.id=t.student_id WHERE t.id=$1`, [req.params.id])
+    if (!attempt.rows[0]) return res.status(404).json({ message: 'Attempt not found.' })
+    if (!await teacherOwnsCourse(req, attempt.rows[0].course_id)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
+    const responses = await pool.query(`SELECT r.id,r.answer,r.is_correct,r.awarded_marks,r.feedback,r.needs_manual_grading,r.graded_at,aq.marks,aq.question_snapshot - 'answer_key' AS question FROM lms_assessment_responses r JOIN lms_assessment_questions aq ON aq.id=r.assessment_question_id WHERE r.attempt_id=$1 ORDER BY aq.display_order`, [req.params.id])
+    res.json({ attempt: attempt.rows[0], responses: responses.rows })
+  } catch { res.status(500).json({ message: 'Could not load attempt details.' }) }
+})
+
 router.post('/internal/deadline-reminders', async (req, res) => {
   const supplied = String(req.get('x-lms-scheduler-secret') || '')
   const expected = String(process.env.LMS_SCHEDULER_SECRET || '')
