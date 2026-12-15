@@ -1,3 +1,4 @@
+/* global Buffer, process */
 /** Stage 2 LMS API. Legacy student level is intentionally never used for course enrolment. */
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
@@ -403,6 +404,27 @@ router.get('/teacher/gradebook/:courseId/students/:studentId', staff, async (req
       FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id WHERE t.student_id=$1 AND a.course_id=$2 ORDER BY t.submitted_at DESC NULLS LAST`, [req.params.studentId, req.params.courseId])
     res.json({ student: student.rows[0], attempts: attempts.rows })
   } catch { res.status(500).json({ message: 'Could not load student gradebook.' }) }
+})
+
+router.get('/teacher/gradebook/:courseId/attempts', staff, async (req, res) => {
+  try {
+    if (!await teacherOwnsCourse(req, req.params.courseId)) return res.status(403).json({ message: 'You are not authorised to manage this course.' })
+    const pageNumber = Math.max(1, Number.parseInt(req.query.page, 10) || 1)
+    const pageSize = Math.min(100, Math.max(5, Number.parseInt(req.query.page_size, 10) || 25))
+    const search = String(req.query.search || '').trim(); const assessmentId = Number.parseInt(req.query.assessment_id, 10)
+    const status = String(req.query.status || ''); const released = String(req.query.released || '')
+    const sorts = { student: 's.name', assessment: 'a.title', score: 't.percentage', submitted: 't.submitted_at' }
+    const sort = sorts[req.query.sort] || 's.name'; const direction = req.query.direction === 'desc' ? 'DESC' : 'ASC'
+    const params = [req.params.courseId]; const where = ['a.course_id=$1'];
+    if (search) { params.push(`%${search}%`); where.push(`(s.name ILIKE $${params.length} OR s.username ILIKE $${params.length} OR CAST(s.id AS TEXT)=$${params.length})`) }
+    if (Number.isInteger(assessmentId)) { params.push(assessmentId); where.push(`a.id=$${params.length}`) }
+    if (['in_progress','submitted','pending_manual_grading','evaluated'].includes(status)) { params.push(status); where.push(`t.status=$${params.length}`) }
+    if (released === 'true' || released === 'false') { params.push(released === 'true'); where.push(`t.result_released=$${params.length}`) }
+    const filter = where.join(' AND '); const count = await pool.query(`SELECT COUNT(*)::int count FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id JOIN students s ON s.id=t.student_id WHERE ${filter}`, params)
+    params.push(pageSize, (pageNumber - 1) * pageSize)
+    const rows = await pool.query(`SELECT t.id,t.status,t.submitted_at,t.score,t.total_marks,t.percentage,t.result_released,t.feedback,a.id assessment_id,a.title assessment_title,a.status assessment_status,s.id student_id,s.name student_name,s.username FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id JOIN students s ON s.id=t.student_id WHERE ${filter} ORDER BY ${sort} ${direction} NULLS LAST,t.id ASC LIMIT $${params.length - 1} OFFSET $${params.length}`, params)
+    const total = count.rows[0].count; res.json({ records: rows.rows, pagination: { page: pageNumber, page_size: pageSize, total, total_pages: Math.ceil(total / pageSize) } })
+  } catch { res.status(500).json({ message: 'Could not load assessment gradebook.' }) }
 })
 
 router.post('/internal/deadline-reminders', async (req, res) => {

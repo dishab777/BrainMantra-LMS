@@ -32,6 +32,7 @@ import LmsResultsPage from './pages/LmsResultsPage'
 import LmsProgressPage from './pages/LmsProgressPage'
 import LmsUpdatesPage from './pages/LmsUpdatesPage'
 import LmsTeacherWorkspace from './pages/LmsTeacherWorkspace'
+import LmsGradebookPage from './pages/LmsGradebookPage'
 
 // Set to true to display the Maintenance Screen to students
 export const MAINTENANCE_MODE = false
@@ -93,6 +94,7 @@ function AppRoutes() {
       <Route path="/teacher/dashboard" element={<TeacherDashboard />} />
       <Route path="/teacher/lms" element={<LmsTeacherDashboard />} />
       <Route path="/teacher/lms/workspace" element={<LmsTeacherWorkspace />} />
+      <Route path="/teacher/lms/gradebook" element={<LmsGradebookPage />} />
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

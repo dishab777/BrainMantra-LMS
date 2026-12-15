@@ -40,6 +40,8 @@ Deadline reminders are delivered by `POST /api/lms/internal/deadline-reminders`.
 
 New endpoints include `GET /teacher/analytics/:courseId`, `GET /teacher/gradebook/:courseId/students/:studentId`, `GET /teacher/reports/course/:courseId.{csv,xlsx}`, `GET|PATCH|DELETE /teacher/calendar`, `GET /teacher/announcements`, `POST /teacher/announcements/:id/publish`, and student notification unread-count/individual-read endpoints. All are below `/api/lms`.
 
+The assessment-gradebook endpoint is `GET /teacher/gradebook/:courseId/attempts`. It supports bounded `page`/`page_size`, `search`, `assessment_id`, `status`, `released`, `sort`, and `direction` parameters. It applies course authorization before executing parameterized, stable attempt-level pagination.
+
 Known incomplete Stage 5C work: deadline scheduling deployment, teacher calendar month/week views and editing controls, paginated assessment-wise gradebook detail views, PDF exports, and broader application-level authorization/notification integration coverage. A disposable PostgreSQL migration/seed invariant suite is available and has been run locally; it must remain pointed at a non-production test database.
 
 ## Disposable PostgreSQL verification
