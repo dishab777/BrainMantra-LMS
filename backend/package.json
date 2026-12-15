@@ -11,7 +11,8 @@
     "lms:migrate": "node lms-migrate.js",
     "lms:seed-courses": "node seed-lms-courses.js",
     "seed:teacher": "node seed-initial-teacher.js",
-    "test:lms:integration": "node test-lms-integration.js"
+    "test:lms:integration": "node test-lms-integration.js",
+    "test:lms:http": "node test-lms-http.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

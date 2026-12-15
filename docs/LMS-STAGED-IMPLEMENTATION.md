@@ -49,3 +49,5 @@ Known incomplete Stage 5C work: deadline scheduling deployment, teacher calendar
 ## Disposable PostgreSQL verification
 
 The backend includes a guarded integration runner, `npm run test:lms:integration`. It refuses any URL except a local database whose name includes `test`. It creates only synthetic records and verifies that LMS migration and seed reruns preserve a pre-existing synthetic legacy student, create exactly eleven courses, do not duplicate the legacy student, and do not create legacy-level course assignments. Run it only after applying `npm run migrate`, `npm run lms:migrate`, and `npm run lms:seed-courses` to a disposable database such as `postgresql://...@localhost:5433/brainmantra_lms_test`.
+
+`npm run test:lms:http` uses the same guard and starts an in-process Express server. It covers unauthenticated and cross-role rejection, teacher course authorization, student assigned-course calendar visibility, calendar create/edit/delete authorization, deadline-reminder scheduler secret handling, and protected PDF report access. Both commands use synthetic records only and must never be pointed at production.
