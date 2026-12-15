@@ -135,6 +135,8 @@ npm run test:lms:integration
 npm run test:lms:http
 ```
 
+For locally testing each real role, use the guarded demo seeder documented in [DEMO-ACCOUNTS.md](./DEMO-ACCOUNTS.md). It creates only synthetic accounts in a local `*_test` database and explicitly assigns the demo student to Level 1; it cannot run against production.
+
 For production, configure the Express backend with PostgreSQL and set the frontend `VITE_API_URL` to its `/api` base if it is not served through the same Vercel project. Run deadline reminders through an external scheduler using `POST /api/lms/internal/deadline-reminders` and the `x-lms-scheduler-secret` header. Production scheduling is deployment configuration, not automatically enabled by this repository.
 
 ## Current limitations

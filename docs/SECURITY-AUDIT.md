@@ -9,6 +9,7 @@
 - Student attempt reads/answers/submissions are scoped to the signed-in student. Student payloads omit answer keys, and results require explicit teacher release.
 - SQL queries use parameter binding. LMS notification event keys are unique, making publication/release/deadline notifications idempotent.
 - Login endpoints are rate limited to 20 requests per 15 minutes per client. CORS rejects browser origins not listed in `CORS_ORIGIN`; non-browser scheduler/test calls without an Origin remain supported.
+- The former hardcoded administrator test-login bypass was removed. Administrator authentication now always checks the `admin` table and password hash.
 - Baseline response headers now include anti-framing, content-type, referrer, and permissions-policy protections.
 - `LMS_SCHEDULER_SECRET` uses length-safe comparison before the deadline reminder action.
 

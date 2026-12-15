@@ -11,6 +11,7 @@
     "lms:migrate": "node lms-migrate.js",
     "lms:seed-courses": "node seed-lms-courses.js",
     "seed:teacher": "node seed-initial-teacher.js",
+    "seed:lms:demo": "node seed-lms-demo.js",
     "test:lms:integration": "node test-lms-integration.js",
     "test:lms:http": "node test-lms-http.js"
   },

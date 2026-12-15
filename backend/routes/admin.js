@@ -22,11 +22,6 @@ router.post('/login', async (req, res) => {
     const email = String(rawEmail).trim().toLowerCase()
     const password = String(rawPassword).trim()
 
-    if (email === 'test@admin.com' && password === 'password') {
-      const token = signAdminToken({ id: 9999, email: 'test@admin.com' })
-      return res.json({ token, admin: { id: 9999, email: 'test@admin.com' } })
-    }
-
     const { rows } = await pool.query('SELECT * FROM admin WHERE LOWER(TRIM(email)) = $1', [email])
     const admin = rows[0]
     if (!admin) {
