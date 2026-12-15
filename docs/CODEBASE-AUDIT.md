@@ -30,7 +30,17 @@
 - `scratch/` and several `backend/*fix*`, `*reset*`, `*check*`, and migration-adjacent scripts are potentially destructive maintenance tooling. They should be archived only after the project owner confirms they are no longer needed for historical-data recovery.
 - `api/` is an older service path referenced by the legacy README, while current Vercel configuration routes to `backend/`. Retain it until production deployment history confirms it is no longer used.
 - The tracked macOS Node distribution is not referenced by active package scripts, but removing a large tracked artifact is a material repository-history change; it was intentionally deferred.
-- Existing frontend hook dependency warnings should be refactored with stable callbacks only after component-level regression tests are available. They are not suppressed by this audit.
+- The three Stage 2 LMS effect warnings were refactored using stable callbacks and functional initial-course selection. They are covered by targeted lint, a production build, and LMS HTTP/integration tests; unrelated application-wide lint debt remains tracked separately.
+
+## Stage 2 evidence update
+
+Git history shows commit `e966ee3` moved internal API files into `backend/` to avoid Vercel Hobby serverless-function limits. Current `vercel.json` also targets `backend`, so `api/` is classified as **legacy deployment compatibility/reference**, not an active primary service. It remains retained because the legacy README and historical deployments may still reference it.
+
+The tracked `node-v20.10.0-darwin-arm64` directory/archive has no match in active package scripts, Vercel configuration, or documentation. It is classified as a **likely downloaded local runtime artifact**. It is still retained until the owner explicitly approves removing this large tracked history artifact.
+
+Maintenance scripts were not executed. Many are named for reset, repair, backfill, or progress operations and may update production-like data if pointed at the wrong database. They remain development/maintenance tooling; any future execution should be reviewed against a local/test `DATABASE_URL` first.
+
+No Playwright or Cypress configuration/dependency is present. Browser automation was therefore not added speculatively: it would require choosing a framework, test accounts, and a non-production environment. The HTTP lifecycle test covers the LMS authorization, grading, release, calendar, and scheduler workflows; a browser smoke-test suite remains a deliberate follow-up rather than an unverified claim.
 
 ## Required checks
 
@@ -43,8 +53,10 @@ node --check routes/lms.js
 
 cd ..
 npm run build
-npx eslint src backend
+npx eslint src/pages/LmsTeacherWorkspace.jsx src/pages/LmsTeacherCalendarPage.jsx src/pages/LmsAttemptGradingPage.jsx
 git diff --check
 ```
 
 The PostgreSQL commands must use a local disposable database with a name containing `test`; both LMS test runners reject non-local/non-test URLs.
+
+`npm run lint` is currently expected to fail outside this Stage 2 scope due to pre-existing issues in legacy backend/scratch scripts, generated `dev-dist/` output, and unrelated application pages. This audit neither suppresses those errors nor alters those files en masse.

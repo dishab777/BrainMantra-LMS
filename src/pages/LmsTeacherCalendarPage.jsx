@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { teacherApi } from '../utils/api'
@@ -10,8 +10,8 @@ const startOfWeek = date => { const out = new Date(date); out.setDate(out.getDat
 export default function LmsTeacherCalendarPage() {
   const [courses, setCourses] = useState([]), [events, setEvents] = useState([]), [view, setView] = useState('month'), [cursor, setCursor] = useState(new Date()), [courseId, setCourseId] = useState(''), [editing, setEditing] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const [form, setForm] = useState({ title:'', description:'', starts_at:'', ends_at:'' })
-  const load = async () => { setBusy(true); setError(''); try { const [c,e] = await Promise.all([teacherApi.get('/lms/teacher/courses'), teacherApi.get('/lms/teacher/calendar')]); setCourses(c.data); setEvents(e.data); if (!courseId && c.data[0]) setCourseId(String(c.data[0].id)) } catch (err) { setError(err.response?.data?.message || 'Could not load calendar.') } finally { setBusy(false) } }
-  useEffect(() => { load() }, [])
+  const load = useCallback(async () => { setBusy(true); setError(''); try { const [c,e] = await Promise.all([teacherApi.get('/lms/teacher/courses'), teacherApi.get('/lms/teacher/calendar')]); setCourses(c.data); setEvents(e.data); if (c.data[0]) setCourseId(current => current || String(c.data[0].id)) } catch (err) { setError(err.response?.data?.message || 'Could not load calendar.') } finally { setBusy(false) } }, [])
+  useEffect(() => { void load() }, [load])
   const visible = useMemo(() => events.filter(event => !courseId || String(event.course_id) === String(courseId)), [events, courseId])
   const submit = async event => { event.preventDefault(); if (!courseId) return toast.error('Select a course.'); if (form.ends_at && new Date(form.ends_at) < new Date(form.starts_at)) return toast.error('End time cannot be before start time.'); setBusy(true); try { if (editing) await teacherApi.patch(`/lms/teacher/calendar/${editing.id}`, form); else await teacherApi.post('/lms/teacher/calendar', { ...form, course_id:Number(courseId), ends_at:form.ends_at || null }); toast.success(editing ? 'Calendar event updated.' : 'Calendar event created.'); setEditing(null); setForm({ title:'',description:'',starts_at:'',ends_at:'' }); await load() } catch (err) { toast.error(err.response?.data?.message || 'Could not save calendar event.') } finally { setBusy(false) } }
   const edit = item => { setEditing(item); setCourseId(String(item.course_id)); setForm({ title:item.title, description:item.description || '', starts_at:localInput(item.starts_at), ends_at:localInput(item.ends_at) }) }
