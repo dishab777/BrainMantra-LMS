@@ -16,9 +16,14 @@ pnpm-debug.log*
 
 # ── Build output ──────────────────────────────────────────────────────────────
 dist/
+dev-dist/
 dist-ssr/
 build/
 .output/
+
+# Downloaded platform runtimes are not application source.
+node-v*-darwin-*/
+node-v*-darwin-*.tar.gz
 
 # ── Python / venv ─────────────────────────────────────────────────────────────
 venv/
