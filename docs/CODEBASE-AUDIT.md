@@ -60,3 +60,7 @@ git diff --check
 The PostgreSQL commands must use a local disposable database with a name containing `test`; both LMS test runners reject non-local/non-test URLs.
 
 `npm run lint` is currently expected to fail outside this Stage 2 scope due to pre-existing issues in legacy backend/scratch scripts, generated `dev-dist/` output, and unrelated application pages. This audit neither suppresses those errors nor alters those files en masse.
+
+## Stage 3 security and browser-test update
+
+Repository-wide lint was re-run during Stage 3 and remains blocked by the same broad legacy/generated-code categories; the Stage 3 changed files are checked with targeted ESLint. Confirmed active LMS authorization gaps were fixed rather than suppressed: teacher course ownership is now checked before content, question, assessment, submission, and grading operations. Browser-test artifacts remain ignored, and the Playwright fixture refuses non-local/non-test database URLs.

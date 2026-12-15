@@ -1,0 +1,20 @@
+# LMS security audit
+
+## Implemented and verified locally
+
+- JWTs carry a role and expire after eight hours. Production startup now fails if `JWT_SECRET` is missing; the fallback is development-only.
+- Student, teacher, and admin routes verify signed JWT roles server-side.
+- LMS course access is assignment-based. Legacy student levels are never used for LMS authorization.
+- Teacher course ownership is now enforced for course visibility and mutation, modules, lessons, resources, question-bank access, assessment creation/composition/publication, submissions, grading, reports, announcements, and calendar changes.
+- Student attempt reads/answers/submissions are scoped to the signed-in student. Student payloads omit answer keys, and results require explicit teacher release.
+- SQL queries use parameter binding. LMS notification event keys are unique, making publication/release/deadline notifications idempotent.
+- Login endpoints are rate limited to 20 requests per 15 minutes per client. CORS rejects browser origins not listed in `CORS_ORIGIN`; non-browser scheduler/test calls without an Origin remain supported.
+- Baseline response headers now include anti-framing, content-type, referrer, and permissions-policy protections.
+- `LMS_SCHEDULER_SECRET` uses length-safe comparison before the deadline reminder action.
+
+## Remaining deployment actions
+
+- Set strong, distinct `JWT_SECRET`, `DATABASE_URL`, `CORS_ORIGIN`, and `LMS_SCHEDULER_SECRET` values in the backend host. Never expose them as `VITE_*` variables.
+- TLS, HTTPS redirect/HSTS, provider firewall rules, database backups, log retention, and production error monitoring are hosting-provider controls and were not claimed as verified here.
+- Tokens are stored in browser local storage by the existing application. Moving to secure, HttpOnly cookie sessions would be a larger authentication redesign and needs CSRF protection and migration planning.
+- `cleanHtml` is a minimal server sanitizer. Keep LMS rich text plain where possible; a future rich-text feature should use a mature allow-list sanitizer with server-side tests.

@@ -1,3 +1,4 @@
+/* global process */
 /* HTTP workflow tests: guarded to local disposable PostgreSQL only. */
 import 'dotenv/config'
 import assert from 'node:assert/strict'
@@ -26,6 +27,7 @@ async function main() {
     assert.equal((await request('/lms/teacher/calendar')).status, 401)
     assert.equal((await request('/lms/teacher/calendar', { headers:token(studentAToken) })).status, 403)
     assert.equal((await request(`/lms/teacher/gradebook/${course.id}/attempts`, { headers:token(teacherBToken) })).status, 403)
+    assert.equal((await request('/lms/teacher/questions', { method:'POST',headers:token(teacherBToken),body:JSON.stringify({course_id:course.id,prompt:'Forbidden question',question_type:'mcq',options:['A'],answer_key:{value:'A'}}) })).status, 403)
     assert.equal((await request(`/lms/student/courses/${course.id}/content`, { headers:token(studentBToken) })).status, 404)
     const created = await request('/lms/teacher/calendar', { method:'POST', headers:token(teacherAToken), body:JSON.stringify({ course_id:course.id,title:'HTTP test event',starts_at:'2030-01-10T10:00:00Z',ends_at:'2030-01-10T11:00:00Z' }) }); assert.equal(created.status, 201); const event = await created.json()
     assert.equal((await request(`/lms/teacher/calendar/${event.id}`, { method:'PATCH',headers:token(teacherBToken),body:JSON.stringify({title:'forbidden'}) })).status, 403)
@@ -48,6 +50,7 @@ async function main() {
     const detail=await request(`/lms/teacher/attempts/${attempt.id}/details`,{headers:token(teacherAToken)});assert.equal(detail.status,200);const detailBody=await detail.json();assert.equal(JSON.stringify(detailBody.responses).includes('answer_key'),false)
     assert.equal((await request(`/lms/teacher/attempts/${attempt.id}/details`,{headers:token(teacherBToken)})).status,403)
     const manual=detailBody.responses.find(item=>item.needs_manual_grading);assert.ok(manual);assert.equal((await request(`/lms/teacher/attempts/${attempt.id}/grade`,{method:'POST',headers:token(teacherAToken),body:JSON.stringify({responses:[{response_id:manual.id,awarded_marks:99}]})})).status,400)
+    assert.equal((await request(`/lms/teacher/attempts/${attempt.id}/grade`,{method:'POST',headers:token(teacherBToken),body:JSON.stringify({responses:[{response_id:manual.id,awarded_marks:1}]})})).status,403)
     assert.equal((await request(`/lms/teacher/attempts/${attempt.id}/grade`,{method:'POST',headers:token(teacherAToken),body:JSON.stringify({responses:[{response_id:manual.id,awarded_marks:3,feedback:'Good work'}],feedback:'Overall feedback'})})).status,200)
     assert.equal((await request(`/lms/student/results`,{headers:token(studentAToken)}).then(r=>r.json())).some(item=>item.id===attempt.id),false)
     assert.equal((await request(`/lms/teacher/attempts/${attempt.id}/release-result`,{method:'POST',headers:token(teacherAToken)})).status,200)

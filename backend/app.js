@@ -1,6 +1,8 @@
+/* global process */
 import 'dotenv/config'
 import express from 'express'
 import cors from 'cors'
+import rateLimit from 'express-rate-limit'
 import studentsRouter    from './routes/students.js'
 import leaderboardRouter from './routes/leaderboard.js'
 import cronRouter        from './routes/cron.js'
@@ -14,11 +16,34 @@ const app = express()
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
 const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
-  .split(',').map(s => s.trim())
+  .split(',').map(s => s.trim()).filter(Boolean)
 
-app.use(cors({ origin: allowedOrigins, credentials: true }))
+app.use(cors({
+  origin(origin, callback) {
+    // Non-browser clients such as the scheduler and local test runner have no Origin header.
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true)
+    return callback(new Error('Origin is not allowed by CORS.'))
+  },
+  credentials: true,
+}))
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
+  next()
+})
 app.use(express.json({ limit: '50mb' }))
 app.use(express.urlencoded({ limit: '50mb', extended: true }))
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Too many login attempts. Please try again later.' },
+})
+app.use(['/api/auth/login', '/api/teachers/login', '/api/students/login', '/api/admin/login'], loginLimiter)
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {

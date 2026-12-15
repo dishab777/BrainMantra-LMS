@@ -5,7 +5,11 @@
  */
 import jwt from 'jsonwebtoken'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'abacus_jwt_secret_change_in_production'
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? null : 'development-only-jwt-secret')
+
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET must be configured when NODE_ENV=production.')
+}
 
 // ── Token helpers ──────────────────────────────────────────────────────────────
 export function signAdminToken(admin) {
