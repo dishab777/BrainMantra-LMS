@@ -22,6 +22,10 @@ This guide reflects the current BrainMantra application. BrainMantra has a legac
 
 ## Teacher workflow
 
+### Course-first management
+
+Teachers can open `/teacher/lms/courses` to see only their authorised LMS courses as cards, then open `/teacher/lms/courses/:courseId/students` for a course-scoped list of explicitly assigned students and their actual lesson/assessment progress. Administrators use the equivalent all-course routes at `/admin/lms/courses` and `/admin/lms/courses/:courseId/students`. The backend enforces the course permission; changing a URL does not grant a teacher another course's records.
+
 ### 1. Manage courses and students
 
 1. Sign in as a teacher and open `/teacher/lms`.

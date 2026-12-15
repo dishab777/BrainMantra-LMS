@@ -22,6 +22,10 @@ The repository's retained roadmap defines Stage 1–4 and a Stage 5C continuatio
 3. Expand end-to-end coverage around real-role workflows and retain failure artifacts locally only.
 4. Continue provider-side production readiness: scheduler, backups, monitoring, staging verification.
 
+## Course-first portal redesign — active increment
+
+The first implementation increment adds authorised course cards and course-scoped student management routes for both roles. It reports only database-backed assignment, published-content, assessment, and pending-grading counts. The legacy challenge-admin and teacher portals remain separate while their LMS equivalents are progressively reorganised; legacy question-bank data is not merged into LMS data.
+
 ### Completion criteria
 
 - Demo seeder rejects production/non-local URLs and never creates public registration routes.

@@ -35,6 +35,7 @@ import LmsTeacherWorkspace from './pages/LmsTeacherWorkspace'
 import LmsGradebookPage from './pages/LmsGradebookPage'
 import LmsTeacherCalendarPage from './pages/LmsTeacherCalendarPage'
 import LmsAttemptGradingPage from './pages/LmsAttemptGradingPage'
+import LmsCourseManagementPage from './pages/LmsCourseManagementPage'
 
 // Set to true to display the Maintenance Screen to students
 export const MAINTENANCE_MODE = false
@@ -90,11 +91,15 @@ function AppRoutes() {
       {/* Admin */}
       <Route path="/admin"           element={<Navigate to="/" replace />} />
       <Route path="/admin/dashboard" element={<AdminDashboard />} />
+      <Route path="/admin/lms/courses" element={<LmsCourseManagementPage role="admin" />} />
+      <Route path="/admin/lms/courses/:courseId/students" element={<LmsCourseManagementPage role="admin" />} />
 
       {/* Teacher */}
       <Route path="/teacher"           element={<Navigate to="/" replace />} />
       <Route path="/teacher/dashboard" element={<TeacherDashboard />} />
       <Route path="/teacher/lms" element={<LmsTeacherDashboard />} />
+      <Route path="/teacher/lms/courses" element={<LmsCourseManagementPage />} />
+      <Route path="/teacher/lms/courses/:courseId/students" element={<LmsCourseManagementPage />} />
       <Route path="/teacher/lms/workspace" element={<LmsTeacherWorkspace />} />
       <Route path="/teacher/lms/gradebook" element={<LmsGradebookPage />} />
       <Route path="/teacher/lms/calendar" element={<LmsTeacherCalendarPage />} />

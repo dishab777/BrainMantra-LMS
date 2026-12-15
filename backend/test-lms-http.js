@@ -27,6 +27,8 @@ async function main() {
     assert.equal((await request('/lms/teacher/calendar')).status, 401)
     assert.equal((await request('/lms/teacher/calendar', { headers:token(studentAToken) })).status, 403)
     assert.equal((await request(`/lms/teacher/gradebook/${course.id}/attempts`, { headers:token(teacherBToken) })).status, 403)
+    assert.equal((await request(`/lms/teacher/courses/${course.id}/students`, { headers:token(teacherBToken) })).status, 403)
+    assert.equal((await request(`/lms/teacher/courses/${course.id}/students`, { headers:token(teacherAToken) })).status, 200)
     assert.equal((await request('/lms/teacher/questions', { method:'POST',headers:token(teacherBToken),body:JSON.stringify({course_id:course.id,prompt:'Forbidden question',question_type:'mcq',options:['A'],answer_key:{value:'A'}}) })).status, 403)
     assert.equal((await request(`/lms/student/courses/${course.id}/content`, { headers:token(studentBToken) })).status, 404)
     const created = await request('/lms/teacher/calendar', { method:'POST', headers:token(teacherAToken), body:JSON.stringify({ course_id:course.id,title:'HTTP test event',starts_at:'2030-01-10T10:00:00Z',ends_at:'2030-01-10T11:00:00Z' }) }); assert.equal(created.status, 201); const event = await created.json()

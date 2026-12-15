@@ -76,12 +76,40 @@ router.post('/teacher/students', staff, async (req, res) => {
 
 router.get('/teacher/courses', staff, async (req, res) => {
   try {
-    const result = await pool.query(`SELECT c.*, COUNT(a.id) FILTER (WHERE a.status IN ('assigned','in_progress')) AS assigned_students
-      FROM lms_courses c LEFT JOIN lms_course_assignments a ON a.course_id=c.id GROUP BY c.id ORDER BY c.level_number`)
+    const result = await pool.query(`SELECT c.*,
+      (SELECT COUNT(*) FROM lms_course_assignments a WHERE a.course_id=c.id AND a.status IN ('assigned','in_progress','completed'))::int AS assigned_students,
+      (SELECT COUNT(*) FROM lms_modules m WHERE m.course_id=c.id AND m.status='published')::int AS published_modules,
+      (SELECT COUNT(*) FROM lms_lessons l JOIN lms_modules m ON m.id=l.module_id WHERE m.course_id=c.id AND l.status='published')::int AS published_lessons,
+      (SELECT COUNT(*) FROM lms_assessments a WHERE a.course_id=c.id AND a.status='published')::int AS published_assessments,
+      (SELECT COUNT(*) FROM lms_assessment_attempts_v2 t JOIN lms_assessments a ON a.id=t.assessment_id WHERE a.course_id=c.id AND t.status='pending_manual_grading')::int AS pending_evaluations
+      FROM lms_courses c ORDER BY c.level_number`)
     const courses = []
     for (const course of result.rows) if (await teacherOwnsCourse(req, course.id)) courses.push(course)
     res.json(courses)
   } catch { res.status(500).json({ message: 'Could not load courses.' }) }
+})
+
+router.get('/teacher/courses/:courseId/students', staff, async (req, res) => {
+  try {
+    if (!await requireCourseOwnership(req, res, req.params.courseId)) return
+    const search = String(req.query.search || '').trim()
+    const params = [req.params.courseId]
+    let where = 'ca.course_id=$1 AND ca.status IN (\'assigned\',\'in_progress\',\'completed\')'
+    if (search) { params.push(`%${search}%`); where += ` AND (s.name ILIKE $2 OR s.username ILIKE $2 OR s.mobile ILIKE $2)` }
+    const rows = await pool.query(`SELECT s.id,s.name,s.username,s.mobile,ca.id assignment_id,ca.assigned_at,ca.status assignment_status,
+      COUNT(DISTINCT l.id) FILTER(WHERE l.status='published')::int published_lessons,
+      COUNT(DISTINCT p.lesson_id) FILTER(WHERE p.completed)::int completed_lessons,
+      AVG(t.percentage) FILTER(WHERE t.result_released) released_average,
+      MAX(t.submitted_at) AS last_assessment_at
+      FROM lms_course_assignments ca JOIN students s ON s.id=ca.student_id
+      LEFT JOIN lms_modules m ON m.course_id=ca.course_id AND m.status='published'
+      LEFT JOIN lms_lessons l ON l.module_id=m.id AND l.status='published'
+      LEFT JOIN lms_lesson_progress p ON p.lesson_id=l.id AND p.student_id=s.id
+      LEFT JOIN lms_assessments a ON a.course_id=ca.course_id
+      LEFT JOIN lms_assessment_attempts_v2 t ON t.assessment_id=a.id AND t.student_id=s.id
+      WHERE ${where} GROUP BY s.id,ca.id ORDER BY s.name`, params)
+    res.json(rows.rows)
+  } catch { res.status(500).json({ message: 'Could not load course students.' }) }
 })
 
 router.patch('/teacher/courses/:id', staff, async (req, res) => {

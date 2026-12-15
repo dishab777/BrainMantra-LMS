@@ -31,7 +31,7 @@ adminApi.interceptors.request.use(config => {
 export const teacherApi = axios.create({ baseURL: BASE, timeout: 15000 })
 
 teacherApi.interceptors.request.use(config => {
-  const token = localStorage.getItem('abacus_teacher_token')
+  const token = localStorage.getItem('abacus_teacher_token') || localStorage.getItem('abacus_admin_token')
   if (token) config.headers['Authorization'] = `Bearer ${token}`
   return config
 })
