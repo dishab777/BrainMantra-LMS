@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { teacherApi } from '../utils/api'
+import LmsCourseNavigation from '../components/LmsCourseNavigation'
 
 const rootFor = role => role === 'admin' ? '/admin/lms/courses' : '/teacher/lms/courses'
 const percent = value => value == null ? 'No released results' : `${Number(value).toFixed(1)}%`
@@ -38,6 +39,7 @@ export default function LmsCoursePerformancePage({ role = 'teacher' }) {
   return <main className="page" style={{ maxWidth: 1320, margin: '0 auto', padding: '2rem 1rem' }}>
     <nav style={{ fontSize: '.9rem', marginBottom: 16 }}><Link to={prefix}>{role === 'admin' ? 'Admin LMS' : 'Teacher LMS'}</Link> <span>›</span> <Link to={`${prefix}/${courseId}/students`}>{data.course.title}</Link> <span>› Performance</span></nav>
     <header className="dash-hero"><p className="eyebrow">COURSE PERFORMANCE</p><h1>{data.course.title}</h1><p>Only explicit LMS assignments, published learning content, and recorded assessment attempts are included.</p></header>
+    {role === 'teacher' && <LmsCourseNavigation courseId={courseId} active="performance" />}
     <section className="card" style={{ padding: 18, marginTop: 20 }}><label>Switch course <select value={courseId} onChange={event => { window.location.assign(`${prefix}/${event.target.value}/performance`) }}>{courses.map(course => <option key={course.id} value={course.id}>Level {course.level_number}: {course.title}</option>)}</select></label></section>
     <section className="stats-grid" style={{ marginTop: 20 }}>{[
       ['Assigned students', metrics.assigned_students], ['Learning activity', `${metrics.students_with_activity} (${activityPercent}%)`], ['Published modules', metrics.published_modules], ['Published lessons', metrics.published_lessons], ['Completed lessons', metrics.completed_lessons], ['Assessment attempts', metrics.assessment_participation], ['Released average', percent(metrics.released_average)], ['Pending grading', metrics.pending_grading],

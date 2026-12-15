@@ -39,6 +39,7 @@ import LmsCourseManagementPage from './pages/LmsCourseManagementPage'
 import LmsCoursePerformancePage from './pages/LmsCoursePerformancePage'
 import LmsCourseSubmissionsPage from './pages/LmsCourseSubmissionsPage'
 import LmsCourseQuestionBankPage from './pages/LmsCourseQuestionBankPage'
+import LmsTeacherCourseWorkspacePage from './pages/LmsTeacherCourseWorkspacePage'
 
 // Set to true to display the Maintenance Screen to students
 export const MAINTENANCE_MODE = false
@@ -105,6 +106,7 @@ function AppRoutes() {
       <Route path="/teacher/dashboard" element={<TeacherDashboard />} />
       <Route path="/teacher/lms" element={<LmsTeacherDashboard />} />
       <Route path="/teacher/lms/courses" element={<LmsCourseManagementPage />} />
+      <Route path="/teacher/lms/courses/:courseId" element={<LmsTeacherCourseWorkspacePage />} />
       <Route path="/teacher/lms/courses/:courseId/students" element={<LmsCourseManagementPage />} />
       <Route path="/teacher/lms/courses/:courseId/performance" element={<LmsCoursePerformancePage />} />
       <Route path="/teacher/lms/courses/:courseId/submissions" element={<LmsCourseSubmissionsPage />} />

@@ -50,5 +50,6 @@ Failure screenshots, videos, traces, and the HTML report are written to ignored 
 - Teacher unified login, LMS course visibility, calendar creation/deletion, and logout.
 - HTTP coverage verifies course-performance data for an authorised teacher, rejects another teacher with `403`, and verifies that the separately labelled legacy performance endpoint responds.
 - Browser coverage opens authorised teacher course submissions and question-bank routes. HTTP coverage verifies administrator-only teacher profile access and assessment-attempt filtering.
+- Browser coverage opens an authorised teacher course workspace and its Content section, verifying that course context survives route navigation.
 
 The current teacher UI does not expose complete browser-driven content/question/assessment authoring or grading controls. Those protected APIs are covered by `npm run test:lms:http`; expanding the teacher UI is a future product task, not something the browser test pretends to cover.

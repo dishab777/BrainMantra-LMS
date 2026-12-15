@@ -30,6 +30,10 @@ Use `/teacher/lms/courses/:courseId/performance` (or `/admin/lms/courses/:course
 
 Use `/teacher/lms/courses/:courseId/submissions` for course-specific LMS assessment attempts. Filter by assessment, student, and grading status, then open a protected attempt review. `/teacher/lms/courses/:courseId/questions` is the separate LMS question bank. It supports course-authorised question creation and filters; the legacy challenge Question Builder and Question Bank remain separate Admin Portal functions.
 
+### Teacher course workspace
+
+Open `/teacher/lms/courses/:courseId` from **My courses** to manage one authorised course. The workspace shows actual course metrics and a persistent navigation bar for Students, Content, Assessments, Question Bank, Submissions, Gradebook, Performance, Announcements, Calendar, and Reports. Content supports module/lesson creation and lesson publish/unpublish. Assessments support creation and publishing after questions have been added. The same server-side course ownership check applies to every destination.
+
 ### 1. Manage courses and students
 
 1. Sign in as a teacher and open `/teacher/lms`.
@@ -123,6 +127,7 @@ Open `/lms/updates` for **Announcements**, **Notifications**, and **Calendar**. 
 | `/admin/lms/courses/:courseId/submissions` | Administrator | All-course LMS assessment attempts |
 | `/teacher/lms/courses/:courseId/questions` | Authorised teacher | Course-scoped LMS question bank |
 | `/admin/lms/courses/:courseId/questions` | Administrator | LMS question bank for any course |
+| `/teacher/lms/courses/:courseId` | Authorised teacher | Unified course workspace and authoring entry point |
 
 ## Administrator/developer setup
 

@@ -48,6 +48,13 @@ The first implementation increment adds authorised course cards and course-scope
 - The Admin **Student Answers** section now explicitly switches between LMS assessment submissions and legacy challenge submissions. Legacy records/exports remain unchanged.
 - Admin teacher management now exposes each teacher's LMS course responsibilities and explicit assigned-student/pending-grading summaries. Updating responsibilities remains the backwards-compatible `assigned_levels` authorization mechanism; no students, content, attempts, or assignments are deleted.
 
+## Course-first portal redesign — increment 4
+
+- `/teacher/lms/courses/:courseId` is the unified authorised course workspace. It retains the selected course through overview, content, assessment, question bank, submissions, gradebook, performance, announcements, calendar, and reports navigation.
+- The workspace uses existing protected PostgreSQL APIs for content and assessment creation/publishing, and links to the established communication, calendar, grading, and report workflows rather than creating duplicate systems.
+- Calendar now reads and writes its selected authorised course through `?course=:courseId` so direct navigation from a workspace retains context.
+- Reordering, lesson editing, assessment editing, and assessment-question composition are still protected backend capabilities but do not yet have complete course-workspace controls; they remain the next authoring-focused increment.
+
 ### External dependencies
 
 Production scheduler configuration, database backup/restore tests, monitoring, and deployed-domain verification require the hosting/database provider account. They are intentionally not simulated by repository code.
