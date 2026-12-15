@@ -55,6 +55,12 @@ The first implementation increment adds authorised course cards and course-scope
 - Calendar now reads and writes its selected authorised course through `?course=:courseId` so direct navigation from a workspace retains context.
 - Reordering, lesson editing, assessment editing, and assessment-question composition are still protected backend capabilities but do not yet have complete course-workspace controls; they remain the next authoring-focused increment.
 
+## Course-first portal redesign — increment 5
+
+- Course Content now supports module create/edit/delete-with-restriction, persisted module/lesson ordering, lesson create/edit/publish state, external resource addition, and teacher preview. Deletion remains blocked when lessons or progress history would be harmed.
+- The assessment builder now supports safe draft-only detail editing, question attachment/removal/reordering, live total/question review, and publication confirmation. Published assessment details and immutable question snapshots are read-only.
+- New ordering and draft-edit APIs perform ownership checks on the server and validate that submitted identifiers belong exactly to the authorised course/module/assessment.
+
 ### External dependencies
 
 Production scheduler configuration, database backup/restore tests, monitoring, and deployed-domain verification require the hosting/database provider account. They are intentionally not simulated by repository code.

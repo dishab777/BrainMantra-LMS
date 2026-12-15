@@ -34,6 +34,8 @@ Use `/teacher/lms/courses/:courseId/submissions` for course-specific LMS assessm
 
 Open `/teacher/lms/courses/:courseId` from **My courses** to manage one authorised course. The workspace shows actual course metrics and a persistent navigation bar for Students, Content, Assessments, Question Bank, Submissions, Gradebook, Performance, Announcements, Calendar, and Reports. Content supports module/lesson creation and lesson publish/unpublish. Assessments support creation and publishing after questions have been added. The same server-side course ownership check applies to every destination.
 
+The Content screen supports module and lesson editing, safe order controls, external resources, and a teacher preview. Delete is intentionally rejected when it would remove lessons or learner progress. The Assessments screen opens a draft builder where teachers can edit settings, select questions from that course only, review/remove/reorder attached questions, then publish. Published assessments stay read-only so assessment-question snapshots and historic attempts remain accurate.
+
 ### 1. Manage courses and students
 
 1. Sign in as a teacher and open `/teacher/lms`.
