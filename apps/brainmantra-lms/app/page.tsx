@@ -1,0 +1,1 @@
+export default function Home() { return <main><p className="eyebrow">BRAINMANTRA ACADEMY</p><h1>A clearer path to confident learning.</h1><p>The new LMS foundation is ready for secure Supabase configuration.</p></main> }
